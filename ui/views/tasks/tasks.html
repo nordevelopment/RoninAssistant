@@ -1,0 +1,96 @@
+<div class="tasks-container">
+  <section class="task-creator-card" aria-label="Create new task">
+    <h2 class="section-title">New Task</h2>
+    <form id="task-form" class="task-form">
+      <div class="task-form-row">
+        <label class="field-group">
+          <span class="field-label">Title (optional)</span>
+          <input
+            id="task-title-input"
+            class="text-input"
+            type="text"
+            placeholder="e.g., Daily file audit"
+          />
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Schedule</span>
+          <select id="task-schedule-select" class="select-input">
+            <option value="manual">Manual</option>
+            <option value="interval">Every N minutes</option>
+            <option value="daily">Daily at HH:MM</option>
+            <option value="once">One-time</option>
+          </select>
+        </label>
+
+        <label id="task-interval-group" class="field-group" hidden>
+          <span class="field-label">Interval (min)</span>
+          <input
+            id="task-interval-input"
+            class="text-input"
+            type="number"
+            min="1"
+            value="30"
+          />
+        </label>
+
+        <label id="task-daily-group" class="field-group" hidden>
+          <span class="field-label">Time (HH:MM)</span>
+          <input
+            id="task-daily-input"
+            class="text-input"
+            type="time"
+            value="09:00"
+          />
+        </label>
+
+        <label id="task-once-group" class="field-group" hidden>
+          <span class="field-label">Date &amp; time</span>
+          <input
+            id="task-once-input"
+            class="text-input"
+            type="datetime-local"
+          />
+        </label>
+      </div>
+
+      <label class="field-group">
+        <span class="field-label">Goal &amp; instructions for the agent</span>
+        <textarea
+          id="task-goal-input"
+          class="prompt-input task-goal-input"
+          rows="2"
+          placeholder="e.g., Check all files in workspace, find TODOs, and write a short report to report.md"
+          required
+        ></textarea>
+      </label>
+
+      <div class="task-form-footer">
+        <label class="checkbox-label">
+          <input id="task-auto-approve" type="checkbox" />
+          <span>Allow file edits and commands without confirmation</span>
+        </label>
+
+        <div class="task-form-actions">
+          <button id="create-task-btn" class="btn btn-ghost" type="submit">
+            Create
+          </button>
+          <button id="create-run-task-btn" class="btn btn-primary" type="button">
+            Create &amp; Run
+          </button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section class="tasks-list-section" aria-label="Tasks list">
+    <div id="tasks-empty" class="empty-card" hidden>
+      <h2 class="empty-title">No tasks yet</h2>
+      <p class="empty-subtitle">
+        Create a manual or scheduled task: the agent will plan the steps, run them, log progress, and report the result.
+      </p>
+    </div>
+    <div id="tasks-list" class="tasks-list"></div>
+  </section>
+</div>
+

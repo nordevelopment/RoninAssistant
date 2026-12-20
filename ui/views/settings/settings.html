@@ -1,0 +1,75 @@
+<div class="panel-container">
+  <section class="panel-card" aria-label="Model parameters">
+    <h2 class="section-title">Generation Settings</h2>
+    <form id="settings-form" class="panel-form">
+      <div class="settings-grid">
+        <label class="field-group">
+          <span class="field-label">Model (AI_MODEL)</span>
+          <input id="setting-model-input" class="text-input" type="text" placeholder="qwen/qwen3.7-flash" required />
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Reasoning</span>
+          <select id="setting-reasoning-select" class="select-input">
+            <option value="off">off</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+            <option value="auto">auto</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Temperature (0.0 – 2.0)</span>
+          <input id="setting-temperature-input" class="text-input" type="number" min="0" max="2" step="0.1" required />
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Max tool rounds (1 – 30)</span>
+          <input id="setting-max-rounds-input" class="text-input" type="number" min="1" max="30" step="1" required />
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Chat history depth (1 – 200)</span>
+          <input id="setting-max-history-input" class="text-input" type="number" min="1" max="200" step="1" required />
+        </label>
+      </div>
+
+      <div class="panel-form-actions">
+        <span id="settings-feedback" class="form-feedback" hidden></span>
+        <button id="save-settings-btn" class="btn btn-primary" type="submit">Save settings</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel-card" aria-label="Runtime environment">
+    <h2 class="section-title">Environment</h2>
+    <dl class="env-list">
+      <div class="env-row">
+        <dt>Active agent</dt>
+        <dd id="env-agent-name">—</dd>
+      </div>
+      <div class="env-row">
+        <dt>Workspace folder</dt>
+        <dd id="env-workspace" class="mono-value">—</dd>
+      </div>
+      <div class="env-row">
+        <dt>API Endpoint</dt>
+        <dd id="env-api-url" class="mono-value">—</dd>
+      </div>
+    </dl>
+  </section>
+
+
+  <section class="panel-card" aria-label="Agent tools">
+    <div class="panel-card-header">
+      <div class="agents-title-group">
+        <h2 class="section-title">Available Tools</h2>
+        <span id="tools-count-badge" class="agents-count-badge">0</span>
+      </div>
+    </div>
+    <p id="tools-empty" class="agents-empty" hidden>No tools available.</p>
+    <ul id="tools-list" class="tools-list"></ul>
+  </section>
+
+</div>

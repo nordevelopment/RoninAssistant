@@ -1,0 +1,171 @@
+"""WebSocket command handlers for agent profiles and persisted runtime settings."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from fastapi import WebSocket
+
+from core.profiles import is_valid_agent_name
+
+if TYPE_CHECKING:
+    from bridge.bridge import AgentBridge
+
+
+async def handle_list_agents(bridge: AgentBridge, ws: WebSocket, _data: dict[str, Any]) -> None:
+    await ws.send_json(bridge.get_agents_payload())
+
+
+async def handle_set_agent(bridge: AgentBridge, ws: WebSocket, data: dict[str, Any]) -> None:
+    name = str(data.get("name") or "").strip()
+    if not is_valid_agent_name(name):
+        await bridge.send_error(ws, f"Invalid agent name: {name!r}", stage="protocol")
+        return
+    if bridge.is_busy():
+        await bridge.send_error(ws, "Cannot switch agent while agent is running")
+        return
+    if not bridge.profile_store.exists(name):
+        await bridge.send_error(ws, f"Unknown agent: {name!r}", stage="protocol")
+        return
+    bridge.agent.agent_name = name
+    bridge.store.update_settings({"agent_name": name})
+    await bridge.enqueue_broadcast(bridge.get_agents_payload())
+    await bridge.enqueue_broadcast({"type": "state", **bridge.get_state()})
+
+
+async def handle_save_agent(bridge: AgentBridge, ws: WebSocket, data: dict[str, Any]) -> None:
+    name = str(data.get("name") or "").strip()
+    prompt = str(data.get("prompt") or "").strip()
+    activate = bool(data.get("activate", False))
+    if not is_valid_agent_name(name):
+        await bridge.send_error(
+            ws,
+            "Имя агента должно содержать 1–40 латинских букв, цифр, '-' или '_'",
+            stage="protocol",
+        )
+        return
+    if not prompt:
+        await bridge.send_error(ws, "Системная инструкция агента не может быть пустой", stage="protocol")
+        return
+    if activate and bridge.is_busy():
+        await bridge.send_error(ws, "Cannot switch agent while agent is running")
+        return
+    try:
+        bridge.profile_store.save_profile(name=name, prompt=prompt)
+    except ValueError as exc:
+        await bridge.send_error(ws, str(exc), stage="protocol")
+        return
+    if activate:
+        bridge.agent.agent_name = name
+        bridge.store.update_settings({"agent_name": name})
+    await bridge.enqueue_broadcast(bridge.get_agents_payload())
+    if activate:
+        await bridge.enqueue_broadcast({"type": "state", **bridge.get_state()})
+
+
+async def handle_delete_agent(bridge: AgentBridge, ws: WebSocket, data: dict[str, Any]) -> None:
+    name = str(data.get("name") or "").strip()
+    if not is_valid_agent_name(name) or name == "main":
+        await bridge.send_error(ws, "Нельзя удалить базового агента main", stage="protocol")
+        return
+    active_name = getattr(bridge.agent, "agent_name", "main")
+    if bridge.is_busy() and name == active_name:
+        await bridge.send_error(ws, "Cannot delete active agent while agent is running")
+        return
+    try:
+        bridge.profile_store.delete_profile(name)
+    except (ValueError, FileNotFoundError) as exc:
+        await bridge.send_error(ws, str(exc), stage="protocol")
+        return
+    if active_name == name:
+        bridge.agent.agent_name = "main"
+        bridge.store.update_settings({"agent_name": "main"})
+    await bridge.enqueue_broadcast(bridge.get_agents_payload())
+    await bridge.enqueue_broadcast({"type": "state", **bridge.get_state()})
+
+
+async def handle_get_settings(bridge: AgentBridge, ws: WebSocket, _data: dict[str, Any]) -> None:
+    await ws.send_json(bridge.get_settings_payload())
+
+
+async def handle_update_settings(bridge: AgentBridge, ws: WebSocket, data: dict[str, Any]) -> None:
+    if bridge.is_busy():
+        await bridge.send_error(ws, "Cannot update settings while agent is running")
+        return
+    session_id = bridge.get_active_session_id()
+
+    updates: dict[str, Any] = {}
+    if "model" in data:
+        model = str(data.get("model") or "").strip()
+        if not model:
+            await bridge.send_error(ws, "Модель не может быть пустой", stage="protocol")
+            return
+        updates["model"] = model
+
+    if "reasoning_level" in data:
+        level = str(data.get("reasoning_level") or "").strip().lower()
+        if level not in bridge.VALID_REASONING_LEVELS:
+            await bridge.send_error(ws, f"Invalid reasoning level: {level!r}", stage="protocol")
+            return
+        updates["reasoning_level"] = level
+
+    if "temperature" in data:
+        try:
+            temp = float(data["temperature"])
+        except (TypeError, ValueError):
+            await bridge.send_error(ws, "Температура должна быть числом от 0 до 2", stage="protocol")
+            return
+        if not (0.0 <= temp <= 2.0):
+            await bridge.send_error(ws, "Температура должна быть в диапазоне 0.0–2.0", stage="protocol")
+            return
+        updates["temperature"] = temp
+
+    if "max_tool_rounds" in data:
+        try:
+            rounds = int(data["max_tool_rounds"])
+        except (TypeError, ValueError):
+            await bridge.send_error(ws, "Лимит раундов должен быть целым числом", stage="protocol")
+            return
+        if not (1 <= rounds <= 30):
+            await bridge.send_error(ws, "Лимит раундов должен быть от 1 до 30", stage="protocol")
+            return
+        updates["max_tool_rounds"] = rounds
+
+    if "max_history_turns" in data:
+        try:
+            turns = int(data["max_history_turns"])
+        except (TypeError, ValueError):
+            await bridge.send_error(ws, "Лимит истории должен быть целым числом", stage="protocol")
+            return
+        if not (1 <= turns <= 200):
+            await bridge.send_error(ws, "Лимит истории должен быть от 1 до 200", stage="protocol")
+            return
+        updates["max_history_turns"] = turns
+
+    if "model" in updates:
+        bridge.agent.model = updates["model"]
+    if "temperature" in updates:
+        bridge.agent.temperature = updates["temperature"]
+    if "max_tool_rounds" in updates:
+        bridge.agent.max_tool_rounds = updates["max_tool_rounds"]
+    if "max_history_turns" in updates:
+        bridge.agent.max_history_turns = updates["max_history_turns"]
+    if "reasoning_level" in updates:
+        bridge.agent.reasoning_level = updates["reasoning_level"]
+        bridge.store.update_reasoning_level(session_id, updates["reasoning_level"])
+
+    if updates:
+        bridge.store.update_settings(updates)
+    await bridge.enqueue_broadcast(bridge.get_settings_payload())
+    await bridge.enqueue_broadcast(bridge.get_sessions_payload())
+    await bridge.enqueue_broadcast({"type": "state", **bridge.get_state()})
+
+
+HANDLERS = {
+    "list_agents": handle_list_agents,
+    "set_agent": handle_set_agent,
+    "save_agent": handle_save_agent,
+    "delete_agent": handle_delete_agent,
+    "get_settings": handle_get_settings,
+    "update_settings": handle_update_settings,
+}

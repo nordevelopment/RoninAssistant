@@ -1,0 +1,220 @@
+.tasks-shell {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 32px;
+}
+
+.tasks-shell[hidden] {
+  display: none;
+}
+
+.tasks-container {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.task-creator-card,
+.task-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease;
+}
+
+.task-card:hover {
+  border-color: var(--border-strong);
+}
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.task-goal-input {
+  min-height: 68px;
+}
+
+.task-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.task-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.task-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.task-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.task-card-goal {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.task-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.task-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.task-status-running {
+  color: var(--accent-hover);
+  border-color: rgba(91, 140, 255, 0.45);
+}
+
+.task-status-completed {
+  color: var(--success);
+  border-color: rgba(46, 194, 126, 0.45);
+}
+
+.task-status-failed {
+  color: var(--danger-text);
+  border-color: rgba(229, 83, 75, 0.45);
+}
+
+.task-status-cancelled {
+  color: var(--warning);
+  border-color: rgba(245, 165, 36, 0.45);
+}
+
+.task-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.task-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-plan-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+.task-plan-icon {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.task-plan-running .task-plan-icon { color: var(--accent-hover); }
+.task-plan-done .task-plan-icon { color: var(--success); }
+.task-plan-failed .task-plan-icon { color: var(--danger); }
+.task-plan-cancelled .task-plan-icon { color: var(--warning); }
+
+.task-plan-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-summary-box {
+  background: rgba(46, 194, 126, 0.08);
+  border: 1px solid rgba(46, 194, 126, 0.28);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.task-logs-block {
+  background: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+}
+
+.task-logs-list {
+  list-style: none;
+  margin: 8px 0 2px;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.task-log-row {
+  display: flex;
+  gap: 8px;
+  word-break: break-word;
+}
+
+.task-log-time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.task-log-error { color: var(--danger-text); }
+.task-log-done { color: var(--success); }
+.task-log-step { color: var(--accent-hover); }
+.task-log-tool { color: var(--text-secondary); }

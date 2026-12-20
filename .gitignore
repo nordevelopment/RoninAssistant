@@ -1,0 +1,9 @@
+.env
+__pycache__
+.venv/
+agent_files/
+workspace/
+.chat_history
+data/
+piper_tts/models/
+*.db

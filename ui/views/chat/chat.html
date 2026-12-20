@@ -1,0 +1,72 @@
+<section id="messages" class="messages" aria-label="Message history" aria-live="polite">
+  <div id="empty-state" class="empty-state">
+    <div class="empty-card">
+      <h2 class="empty-title">Ready to work in workspace</h2>
+      <p class="empty-subtitle">
+        Assign a task: the agent reads and edits files, requests confirmation for dangerous actions, and saves the chat
+        history in SQLite.
+      </p>
+      <div class="starter-list">
+        <button class="starter-chip" type="button" data-prompt="Show the list of files in the workspace">
+          Show files
+        </button>
+        <button class="starter-chip" type="button" data-prompt="Describe the project structure">
+          Describe project structure
+        </button>
+        <button class="starter-chip" type="button" data-prompt="Create a notes.md file with a short task plan">
+          Create notes.md
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="composer-bar">
+  <form id="composer-form" class="composer-form">
+    <div id="composer-attachments" class="composer-attachments" aria-label="Attached images" hidden></div>
+
+    <div class="composer-row">
+      <input id="image-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" multiple
+        hidden />
+
+      <button id="attach-image-btn" class="btn-icon attach-btn" type="button" aria-label="Attach image"
+        title="Attach image (up to 15MB, compress to 1024px)">
+        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="M21 15l-5-5L5 21" />
+        </svg>
+      </button>
+
+      <button id="extract-memory-btn" class="btn-icon attach-btn" type="button"
+        aria-label="Extract facts from chat to memory" title="Extract long-term facts from current chat to memory">
+        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="7" ry="3" />
+          <path d="M5 5v6c0 1.66 3.13 3 7 3s7-1.34 7-3V5" />
+          <path d="M5 11v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" />
+        </svg>
+      </button>
+
+      <label class="sr-only" for="prompt-input">Message for agent</label>
+      <textarea id="prompt-input" class="prompt-input" rows="1"
+        placeholder="Type your message (Enter to send, Shift+Enter for a new line)" autocomplete="off"></textarea>
+
+      <div class="composer-actions">
+        <button id="stop-btn" class="btn btn-danger" type="button" hidden>
+          Stop
+        </button>
+        <button id="send-btn" class="btn btn-primary" type="submit">
+          Send
+        </button>
+      </div>
+    </div>
+  </form>
+</footer>
+
+<div id="image-lightbox" class="image-lightbox" role="dialog" aria-modal="true" aria-label="Preview image" hidden>
+  <button id="image-lightbox-close" class="btn-icon image-lightbox-close" type="button"
+    aria-label="Close preview">×</button>
+  <img id="image-lightbox-img" class="image-lightbox-img" alt="Attachment" />
+</div>

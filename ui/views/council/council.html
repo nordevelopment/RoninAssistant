@@ -1,0 +1,209 @@
+<div class="council-layout">
+  <aside class="council-sidebar-col" aria-label="Council setup and history">
+    <section class="panel-card council-setup-card" aria-labelledby="council-setup-heading">
+      <div class="panel-card-header">
+        <h2 id="council-setup-heading" class="section-title">What would you like advice on?</h2>
+      </div>
+
+      <form id="council-form" class="council-form">
+        <label class="sr-only" for="council-question-input">Question for AI Council</label>
+        <textarea id="council-question-input" class="prompt-input council-question-input" rows="3"
+          placeholder="Bring an idea, tough choice, or dilemma - personas will answer from their angle, debate, and summarize..."
+          required></textarea>
+
+        <div class="council-table-header">
+          <span class="council-table-counter">
+            At the table <strong id="council-selected-count">0 of 0</strong>
+          </span>
+          <button id="council-manage-personas-btn" class="btn btn-ghost btn-sm" type="button">
+            Manage personas
+          </button>
+        </div>
+
+        <div id="council-participants-picker" class="council-participants-picker" role="group"
+          aria-label="Council participants"></div>
+
+        <p id="council-model-hint" class="council-model-hint"></p>
+
+        <div class="council-submit-row">
+          <button id="council-start-btn" class="btn btn-primary council-start-btn" type="submit">
+            Start council
+          </button>
+          <button id="council-cancel-btn" class="btn btn-danger council-start-btn" type="button" hidden>
+            Stop council
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel-card council-history-card" aria-labelledby="council-history-heading">
+      <div class="panel-card-header">
+        <h2 id="council-history-heading" class="section-title">Past councils</h2>
+        <span id="council-history-count" class="council-history-count">0</span>
+      </div>
+      <p id="council-history-empty" class="council-history-empty">
+        Council history is empty. Ask your first question above.
+      </p>
+      <ul id="council-history-list" class="council-history-list"></ul>
+    </section>
+  </aside>
+
+  <section class="council-stage-col" aria-label="Council progress and summary">
+    <div id="council-empty-state" class="empty-card council-empty-card">
+      <h2 class="empty-title">AI Council</h2>
+      <p class="empty-subtitle">
+        Bring an idea or tough question: the selected personas will first answer independently,
+        then debate each other and compile a structured summary of agreements, disagreements, and next steps.
+      </p>
+      <div class="council-flow-preview" aria-hidden="true">
+        <span class="council-flow-pill">1. Opinions</span>
+        <span class="council-flow-arrow">→</span>
+        <span class="council-flow-pill">2. Debate</span>
+        <span class="council-flow-arrow">→</span>
+        <span class="council-flow-pill">3. Summary</span>
+      </div>
+    </div>
+
+    <div id="council-detail-view" class="council-detail-view" hidden>
+      <header class="panel-card council-header-card">
+        <div class="council-header-top">
+          <span class="council-eyebrow">Council question</span>
+          <div class="council-header-actions">
+            <span id="council-status-badge" class="council-status-badge"></span>
+            <button id="council-delete-active-btn" class="btn btn-ghost btn-sm council-delete-active-btn" type="button"
+              title="Delete this council session">
+              Delete
+            </button>
+          </div>
+        </div>
+        <h2 id="council-active-question" class="council-active-question"></h2>
+
+        <div id="council-table-avatars" class="council-table-avatars"></div>
+
+        <ol id="council-stepper" class="council-stepper" aria-label="Council stages">
+          <li class="council-step" data-stage-step="opinion">
+            <span class="council-step-dot" aria-hidden="true"></span>
+            <span>Opinions</span>
+          </li>
+          <li class="council-step" data-stage-step="debate">
+            <span class="council-step-dot" aria-hidden="true"></span>
+            <span>Debate</span>
+          </li>
+          <li class="council-step" data-stage-step="summary">
+            <span class="council-step-dot" aria-hidden="true"></span>
+            <span>Summary</span>
+          </li>
+        </ol>
+      </header>
+
+      <div id="council-inline-error" class="council-inline-error" role="alert" hidden></div>
+
+      <section id="council-stage-opinion" class="council-stage-section" hidden>
+        <div class="council-stage-divider">
+          <span>Opinions - each responds independently</span>
+        </div>
+        <div id="council-opinion-cards" class="council-cards-stack"></div>
+      </section>
+
+      <section id="council-stage-debate" class="council-stage-section" hidden>
+        <div class="council-stage-divider">
+          <span>Debate - responding to each other</span>
+        </div>
+        <div id="council-debate-cards" class="council-cards-stack"></div>
+      </section>
+
+      <section id="council-stage-summary" class="council-stage-section" hidden>
+        <div class="council-stage-divider">
+          <span>Council summary</span>
+        </div>
+        <div id="council-summary-cards" class="council-cards-stack"></div>
+      </section>
+
+      <footer id="council-stats-footer" class="council-stats-footer" hidden></footer>
+    </div>
+  </section>
+</div>
+
+<div id="council-personas-modal" class="council-modal-backdrop" role="dialog" aria-modal="true"
+  aria-labelledby="council-modal-title" hidden>
+  <div class="council-modal">
+    <div class="council-modal-header">
+      <div>
+        <h2 id="council-modal-title" class="section-title">Council Personas</h2>
+        <p class="council-modal-subtitle">
+          Customize personalities and optionally assign a separate model to each participant.
+        </p>
+      </div>
+      <button id="council-modal-close-btn" class="btn-icon" type="button"
+        aria-label="Close personas dialog">×</button>
+    </div>
+
+    <div class="council-modal-body">
+      <div class="council-personas-list-col">
+        <div class="council-personas-list-head">
+          <span class="field-label">Participants</span>
+          <button id="council-new-persona-btn" class="btn btn-ghost btn-sm" type="button">+ New</button>
+        </div>
+        <div id="council-personas-manage-list" class="council-personas-manage-list"></div>
+      </div>
+
+      <form id="council-persona-form" class="panel-form council-persona-form">
+        <input id="council-persona-id" type="hidden" value="" />
+
+        <div class="council-form-row">
+          <label class="field-group">
+            <span class="field-label">Persona name</span>
+            <input id="council-persona-name" class="text-input" type="text" maxlength="40" placeholder="e.g., Lyra"
+              required />
+          </label>
+
+          <label class="field-group">
+            <span class="field-label">Role / archetype</span>
+            <input id="council-persona-role" class="text-input" type="text" maxlength="60"
+              placeholder="e.g., Architect" required />
+          </label>
+        </div>
+
+        <label class="field-group">
+          <span class="field-label">Model (optional)</span>
+          <input id="council-persona-model" class="text-input council-model-input" type="text" maxlength="120"
+            placeholder="Default: currently connected model" />
+          <span id="council-persona-default-model-hint" class="council-field-hint"></span>
+        </label>
+
+        <fieldset class="field-group council-color-fieldset">
+          <legend class="field-label">Accent color</legend>
+          <div id="council-color-picker" class="council-color-picker">
+            <button type="button" class="council-color-swatch is-selected" data-color-choice="blue" data-color="blue"
+              aria-label="Blue"></button>
+            <button type="button" class="council-color-swatch" data-color-choice="rose" data-color="rose"
+              aria-label="Rose"></button>
+            <button type="button" class="council-color-swatch" data-color-choice="violet" data-color="violet"
+              aria-label="Violet"></button>
+            <button type="button" class="council-color-swatch" data-color-choice="emerald" data-color="emerald"
+              aria-label="Emerald"></button>
+            <button type="button" class="council-color-swatch" data-color-choice="amber" data-color="amber"
+              aria-label="Amber"></button>
+            <button type="button" class="council-color-swatch" data-color-choice="cyan" data-color="cyan"
+              aria-label="Cyan"></button>
+          </div>
+        </fieldset>
+
+        <label class="field-group">
+          <span class="field-label">Personality, stance, and reasoning style</span>
+          <textarea id="council-persona-prompt" class="prompt-input council-persona-prompt" rows="5"
+            placeholder="Describe what this persona focuses on, how they argue, and what perspective they defend..."
+            required></textarea>
+        </label>
+
+        <div class="panel-form-actions">
+          <div class="task-form-actions">
+            <button id="council-save-persona-btn" class="btn btn-primary" type="submit">Save</button>
+            <button id="council-delete-persona-btn" class="btn btn-danger" type="button" hidden>Delete</button>
+          </div>
+          <span id="council-persona-feedback" class="form-feedback" hidden></span>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

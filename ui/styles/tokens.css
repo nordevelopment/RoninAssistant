@@ -1,0 +1,94 @@
+/* Theme-independent tokens. */
+:root {
+  --accent: #5b8cff;
+  --accent-hover: #749fff;
+  --accent-soft: rgba(91, 140, 255, 0.13);
+  --ring-accent: rgba(91, 140, 255, 0.28);
+  --brand-start: #e5534b;
+  --brand-end: #f27457;
+
+  --success: #2ec27e;
+  --warning: #f5a524;
+  --danger: #e5534b;
+  --danger-hover: #f2645d;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --header-height: 54px;
+  --sidebar-width: 264px;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+}
+
+/* Dark is also the default on :root, so the UI is never left without palette tokens. */
+:root,
+[data-theme="dark"],
+.theme-dark {
+  color-scheme: dark;
+
+  --bg-app: #052233;
+  --bg-sidebar: #061d2b;
+  --bg-surface: #021824;
+  --bg-elevated: #05203f;
+  --bg-hover: #222b3e;
+  --bg-user: #052844;
+  --bg-code: #080b10;
+
+  --text-primary: #eef2f7;
+  --text-secondary: #98a4b8;
+  --text-muted: #677489;
+
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-composer: 0 8px 24px rgba(0, 0, 0, 0.32);
+
+  --overlay-soft: rgba(255, 255, 255, 0.04);
+  --overlay-hover: rgba(255, 255, 255, 0.08);
+  --overlay-strong: rgba(0, 0, 0, 0.24);
+  --danger-text: #ffb8b3;
+
+  --nav-text: var(--text-primary);
+  --nav-hover-bg: var(--overlay-soft);
+  --nav-active-bg: var(--accent-soft);
+  --nav-active-border: rgba(91, 140, 255, 0.28);
+}
+
+[data-theme="light"],
+.theme-light {
+  color-scheme: light;
+
+  --bg-app: #f8f9fb;
+  --bg-sidebar: #ffffff;
+  --bg-surface: #f1f3f6;
+  --bg-elevated: #e3e6eb;
+  --bg-hover: #e8e9eb;
+  --bg-user: #d6d8dc;
+  --bg-code: #f1f3f6;
+
+  --text-primary: #252525;
+  --text-secondary: #677489;
+  --text-muted: #98a4b8;
+
+  --border-subtle: rgba(103, 116, 137, 0.08);
+  --border-strong: rgba(103, 116, 137, 0.14);
+
+  --shadow-sm: 0 2px 8px rgba(37, 37, 37, 0.08);
+  --shadow-md: 0 12px 32px rgba(37, 37, 37, 0.14);
+  --shadow-composer: 0 8px 24px rgba(37, 37, 37, 0.1);
+
+  --overlay-soft: rgba(37, 37, 37, 0.04);
+  --overlay-hover: rgba(37, 37, 37, 0.08);
+  --overlay-strong: rgba(37, 37, 37, 0.06);
+  --danger-text: #b42318;
+
+  --nav-text: var(--text-secondary);
+  --nav-hover-bg: var(--overlay-soft);
+  --nav-active-bg: var(--accent-soft);
+  --nav-active-border: rgba(91, 140, 255, 0.28);
+}

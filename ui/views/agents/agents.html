@@ -1,0 +1,50 @@
+<div class="panel-container agents-container">
+  <section class="panel-card" aria-label="Available agents">
+    <div class="panel-card-header">
+      <div class="agents-title-group">
+        <h2 class="section-title">AI Agents</h2>
+        <span id="agents-count-badge" class="agents-count-badge">0</span>
+      </div>
+      <button id="agent-add-btn" class="btn btn-primary btn-sm" type="button">+ Add Agent</button>
+    </div>
+    <div id="agents-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+    <p id="agents-empty" class="agents-empty" hidden>Agent profiles have not been loaded yet.</p>
+    <div id="agents-list" class="agents-list"></div>
+  </section>
+</div>
+
+<div id="agent-modal" class="agent-modal" role="dialog" aria-modal="true" aria-labelledby="agent-modal-title" hidden>
+  <div class="agent-modal-card">
+    <div class="agent-modal-header">
+      <h3 id="agent-modal-title" class="section-title">Add Agent</h3>
+      <button id="agent-modal-close" class="btn-icon" type="button" aria-label="Close window">×</button>
+    </div>
+
+    <div id="agent-modal-error" class="agent-modal-error" role="alert" hidden></div>
+
+    <form id="agent-form" class="panel-form" novalidate>
+      <label class="field-group">
+        <span class="field-label">Agent ID (Latin, digits, - and _)</span>
+        <input id="agent-name-input" class="text-input" type="text" maxlength="40"
+          placeholder="e.g., reviewer or researcher" autocomplete="off" required />
+        <span id="agent-name-hint" class="agent-field-hint" hidden>
+          Agent ID is fixed after editing.
+        </span>
+      </label>
+
+      <label class="field-group">
+        <span class="field-label">System prompt (AGENT.md)</span>
+        <textarea id="agent-prompt-input" class="prompt-input agent-prompt-input" rows="10"
+          placeholder="Describe the agent's role, rules and response format..." required></textarea>
+      </label>
+
+      <div class="agent-modal-actions">
+        <button id="agent-modal-cancel" class="btn btn-ghost" type="button">Cancel</button>
+        <div class="task-form-actions">
+          <button id="save-agent-btn" class="btn btn-ghost" type="submit">Save</button>
+          <button id="save-activate-agent-btn" class="btn btn-primary" type="button">Save & Activate</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

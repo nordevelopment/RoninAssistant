@@ -1,0 +1,178 @@
+<div class="panel-container memory-container">
+  <section class="panel-card" aria-label="Long-term memory management">
+    <div class="memory-header">
+      <div class="memory-title-group">
+        <h2 class="section-title">Long-Term Memory</h2>
+        <span id="memory-count-badge" class="memory-count-badge">0</span>
+      </div>
+      <div class="memory-header-actions">
+        <button id="memory-export-btn" class="btn btn-ghost btn-sm" type="button">Export .md</button>
+        <button id="memory-import-btn" class="btn btn-ghost btn-sm" type="button">Import .md</button>
+        <button id="memory-add-btn" class="btn btn-primary btn-sm" type="button">+ Add</button>
+      </div>
+    </div>
+
+    <div class="memory-filters" role="search" aria-label="Memory filters">
+      <label class="sr-only" for="memory-search-input">Search memory</label>
+      <input
+        id="memory-search-input"
+        class="text-input memory-search-input"
+        type="search"
+        placeholder="Search facts, keys, and tags..."
+        autocomplete="off"
+      />
+
+      <label class="sr-only" for="memory-scope-filter">Memory scope</label>
+      <select id="memory-scope-filter" class="select-input" aria-label="Filter by scope">
+        <option value="all">All scopes</option>
+        <option value="global">global</option>
+      </select>
+
+      <label class="sr-only" for="memory-category-filter">Memory category</label>
+      <select id="memory-category-filter" class="select-input" aria-label="Filter by category">
+        <option value="all">All categories</option>
+        <option value="preference">preference</option>
+        <option value="fact">fact</option>
+        <option value="project">project</option>
+        <option value="decision">decision</option>
+        <option value="procedure">procedure</option>
+      </select>
+
+      <label class="memory-checkbox-label">
+        <input id="memory-archived-toggle" type="checkbox" />
+        <span>Archive</span>
+      </label>
+    </div>
+
+    <div id="memory-feedback" class="form-feedback memory-feedback" role="status" aria-live="polite" hidden></div>
+
+    <div id="memory-error-banner" class="memory-error-banner" role="alert" hidden>
+      <span id="memory-error-text"></span>
+      <button id="memory-retry-btn" class="btn btn-ghost btn-sm" type="button">Retry</button>
+    </div>
+  </section>
+
+  <section class="panel-card memory-list-card" aria-label="Memory entries list">
+    <div id="memory-loading" class="memory-loading" aria-busy="true" hidden>
+      <div class="memory-skeleton"></div>
+      <div class="memory-skeleton"></div>
+      <div class="memory-skeleton"></div>
+    </div>
+
+    <div id="memory-empty" class="memory-empty" hidden>
+      <p id="memory-empty-text" class="memory-empty-text">No memory entries yet.</p>
+      <button id="memory-empty-add-btn" class="btn btn-primary btn-sm" type="button">Add first entry</button>
+    </div>
+
+    <div id="memory-list" class="memory-list"></div>
+  </section>
+</div>
+
+<div id="memory-modal" class="memory-modal" role="dialog" aria-modal="true" aria-labelledby="memory-modal-title" hidden>
+  <div class="memory-modal-card">
+    <div class="memory-modal-header">
+      <h3 id="memory-modal-title" class="section-title">New Memory Entry</h3>
+      <button id="memory-modal-close" class="btn-icon" type="button" aria-label="Close window">×</button>
+    </div>
+    <form id="memory-form" class="panel-form">
+      <label class="field-group">
+        <span class="field-label">Fact content</span>
+        <textarea
+          id="memory-content-input"
+          class="prompt-input memory-content-input"
+          rows="4"
+          placeholder="A short, accurate fact, preference, or decision..."
+          required
+        ></textarea>
+      </label>
+
+      <div class="memory-form-grid">
+        <label class="field-group">
+          <span class="field-label">Category</span>
+          <select id="memory-category-input" class="select-input">
+            <option value="fact">fact</option>
+            <option value="preference">preference</option>
+            <option value="project">project</option>
+            <option value="decision">decision</option>
+            <option value="procedure">procedure</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Scope</span>
+          <select id="memory-scope-input" class="select-input">
+            <option value="global">global</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Importance (1-5)</span>
+          <select id="memory-importance-input" class="select-input">
+            <option value="1">1 - low</option>
+            <option value="2">2</option>
+            <option value="3" selected>3 - normal</option>
+            <option value="4">4 - high</option>
+            <option value="5">5 - critical</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Upsert key (optional)</span>
+          <input
+            id="memory-key-input"
+            class="text-input"
+            type="text"
+            placeholder="e.g., user.stack"
+            autocomplete="off"
+          />
+        </label>
+      </div>
+
+      <label class="field-group">
+        <span class="field-label">Tags (comma-separated)</span>
+        <input
+          id="memory-tags-input"
+          class="text-input"
+          type="text"
+          placeholder="python, sqlite, workflow"
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="memory-checkbox-label">
+        <input id="memory-pinned-input" type="checkbox" />
+        <span>Pin to Core Memory (always included in the system prompt)</span>
+      </label>
+
+      <div class="memory-modal-actions">
+        <button id="memory-modal-cancel" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="memory-modal-save" class="btn btn-primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="memory-md-modal" class="memory-modal" role="dialog" aria-modal="true" aria-labelledby="memory-md-title" hidden>
+  <div class="memory-modal-card memory-modal-card-wide">
+    <div class="memory-modal-header">
+      <h3 id="memory-md-title" class="section-title">Markdown</h3>
+      <button id="memory-md-close" class="btn-icon" type="button" aria-label="Close window">×</button>
+    </div>
+    <div class="panel-form">
+      <input id="memory-md-file-input" type="file" accept=".md,.txt,text/markdown,text/plain" hidden />
+      <label class="sr-only" for="memory-md-textarea">Markdown content</label>
+      <textarea
+        id="memory-md-textarea"
+        class="prompt-input memory-md-textarea"
+        rows="12"
+        placeholder="# Paste or upload a .md file with memory entries..."
+      ></textarea>
+      <div class="memory-modal-actions">
+        <button id="memory-md-upload-btn" class="btn btn-ghost" type="button" hidden>Choose .md file</button>
+        <button id="memory-md-copy-btn" class="btn btn-ghost" type="button" hidden>Copy</button>
+        <button id="memory-md-download-btn" class="btn btn-primary" type="button" hidden>Download .md</button>
+        <button id="memory-md-import-submit" class="btn btn-primary" type="button" hidden>Import</button>
+      </div>
+    </div>
+  </div>
+</div>

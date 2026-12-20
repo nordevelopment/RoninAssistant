@@ -1,0 +1,254 @@
+<section class="podcasts-layout" aria-label="Podcast studio">
+  <aside class="podcasts-rail" aria-label="Create and episode history">
+    <div class="podcast-card podcast-creator-card">
+      <div class="podcast-card-header">
+        <h2 class="podcast-card-title">New Episode</h2>
+        <span id="podcast-engine-pill" class="podcast-engine-pill" title="Active TTS engine">Piper TTS</span>
+      </div>
+
+      <div id="podcast-error-banner" class="podcast-error-banner" role="alert" hidden>
+        <span id="podcast-error-text"></span>
+        <button id="podcast-error-close" class="btn-icon" type="button" aria-label="Dismiss error">×</button>
+      </div>
+
+      <div id="podcast-dropzone" class="podcast-dropzone" role="button" tabindex="0"
+        aria-label="Upload source files: PDF, DOCX, EPUB, FB2, TXT up to 10 files">
+        <input id="podcast-file-input" type="file" multiple accept=".pdf,.docx,.epub,.fb2,.txt,.md" hidden />
+        <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        <div class="dropzone-copy">
+          <strong>Drag files here or click</strong>
+          <span>PDF, DOCX, EPUB, FB2, TXT - up to 10 files</span>
+        </div>
+      </div>
+
+      <ul id="podcast-files-list" class="podcast-files-list" hidden></ul>
+
+      <label class="podcast-field">
+        <span class="sr-only">Web page URL, YouTube video link, or podcast topic</span>
+        <textarea id="podcast-topic-input" class="podcast-textarea" rows="3"
+          placeholder="Page or YouTube link, a topic in your own words, or preferences like &quot;for a beginner&quot;, &quot;focus on numbers&quot;"></textarea>
+      </label>
+
+      <div class="podcast-row-field">
+        <span class="podcast-field-label">Length</span>
+        <div id="podcast-duration-group" class="podcast-segmented" role="radiogroup" aria-label="Episode length">
+          <button class="seg-btn" type="button" data-duration="5m" aria-pressed="false">5 min</button>
+          <button class="seg-btn is-active" type="button" data-duration="10m" aria-pressed="true">10 min</button>
+          <button class="seg-btn" type="button" data-duration="20m" aria-pressed="false">20 min</button>
+        </div>
+      </div>
+
+      <div id="podcast-style-group" class="podcast-style-grid" role="radiogroup" aria-label="Discussion style">
+        <button class="style-card is-active" type="button" data-style="simple" aria-pressed="true">
+          <strong>In plain words</strong>
+          <span>for listeners new to the topic</span>
+        </button>
+        <button class="style-card" type="button" data-style="deep" aria-pressed="false">
+          <strong>Deep dive</strong>
+          <span>causes, mechanisms, numbers</span>
+        </button>
+        <button class="style-card" type="button" data-style="debate" aria-pressed="false">
+          <strong>Two-sided debate</strong>
+          <span>hosts take opposing positions</span>
+        </button>
+      </div>
+
+      <div class="podcast-hosts-section">
+        <div class="podcast-hosts-row">
+          <div class="host-box host-box-a">
+            <div class="host-box-top">
+              <span class="host-dot host-dot-a" aria-hidden="true"></span>
+              <span id="host-a-role-label" class="host-role">explains</span>
+              <button id="host-a-preview-btn" class="host-preview-btn" type="button" title="Preview host A voice"
+                aria-label="Preview host A voice">▶</button>
+            </div>
+            <select id="host-a-voice-select" class="podcast-select" aria-label="Host A voice"></select>
+          </div>
+
+          <button id="podcast-swap-hosts-btn" class="host-swap-btn" type="button" title="Swap hosts"
+            aria-label="Swap hosts">⇄</button>
+
+          <div class="host-box host-box-b">
+            <div class="host-box-top">
+              <span class="host-dot host-dot-b" aria-hidden="true"></span>
+              <span id="host-b-role-label" class="host-role">asks</span>
+              <button id="host-b-preview-btn" class="host-preview-btn" type="button" title="Preview host B voice"
+                aria-label="Preview host B voice">▶</button>
+            </div>
+            <select id="host-b-voice-select" class="podcast-select" aria-label="Host B voice"></select>
+          </div>
+        </div>
+      </div>
+
+      <details id="podcast-extra-settings" class="podcast-extra">
+        <summary class="podcast-extra-summary">+ More settings</summary>
+        <div class="podcast-extra-body">
+          <div class="extra-grid-2">
+            <label class="extra-field">
+              <span>Host A name</span>
+              <input id="host-a-name-input" class="podcast-input" type="text" value="Lyra" maxlength="32" />
+            </label>
+            <label class="extra-field">
+              <span>Host B name</span>
+              <input id="host-b-name-input" class="podcast-input" type="text" value="Patrick" maxlength="32" />
+            </label>
+          </div>
+
+          <div class="extra-grid-2">
+            <label class="extra-field">
+              <span>Language</span>
+              <select id="podcast-lang-select" class="podcast-select">
+                <option value="auto">Auto</option>
+                <option value="ru">Russian</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label class="extra-field">
+              <span>Speech rate (<span id="podcast-speed-value">1.05×</span>)</span>
+              <input id="podcast-speed-range" type="range" min="0.8" max="1.4" step="0.05" value="1.05" />
+            </label>
+          </div>
+
+          <label class="extra-checkbox">
+            <input id="podcast-factcheck-checkbox" type="checkbox" checked />
+            <span>Fact-check against source material</span>
+          </label>
+        </div>
+      </details>
+
+      <p class="podcast-creator-hint">A one-line topic is enough - the hosts will take care of the rest.</p>
+
+      <div class="podcast-submit-row">
+        <button id="podcast-generate-btn" class="btn btn-primary podcast-submit-btn" type="button">
+          Generate podcast
+        </button>
+        <button id="podcast-cancel-btn" class="btn btn-danger podcast-cancel-btn" type="button" hidden>
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <div class="podcast-card podcast-history-card">
+      <div class="podcast-card-header">
+        <h2 class="podcast-card-title">Episodes</h2>
+        <span id="podcast-history-count" class="podcast-count-badge">0</span>
+      </div>
+      <div id="podcast-history-empty" class="podcast-history-empty">
+        No episodes yet. Create your first podcast above.
+      </div>
+      <ul id="podcast-history-list" class="podcast-history-list"></ul>
+    </div>
+  </aside>
+
+  <section class="podcasts-stage" aria-label="Episode player and transcript">
+    <div id="podcast-empty-state" class="podcast-stage-empty">
+      <div class="stage-empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+          stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="23" />
+          <line x1="8" y1="23" x2="16" y2="23" />
+        </svg>
+      </div>
+      <h2>Two-Host Podcasts</h2>
+      <p>
+        Provide source material: a file, an article or YouTube link, or just a topic.
+        Two hosts will break it down with questions, examples, and takeaways, producing an MP3 and a synchronized
+        transcript.
+      </p>
+    </div>
+
+    <div id="podcast-progress-panel" class="podcast-progress-panel" hidden>
+      <div class="progress-header">
+        <div>
+          <span class="progress-badge">Generating episode</span>
+          <h2 id="podcast-progress-title" class="progress-title">New Episode</h2>
+        </div>
+        <span id="podcast-progress-pct" class="progress-pct">0%</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="podcast-progress-fill" class="progress-fill"></div>
+      </div>
+      <p id="podcast-progress-detail" class="progress-detail">Preparing...</p>
+      <ol id="podcast-stage-steps" class="progress-steps">
+        <li data-stage="ingesting">Sources</li>
+        <li data-stage="planning">Outline</li>
+        <li data-stage="scripting">Script</li>
+        <li data-stage="fact_checking">Fact-check</li>
+        <li data-stage="synthesizing">Voiceover</li>
+        <li data-stage="mastering">MP3 Mastering</li>
+      </ol>
+    </div>
+
+    <article id="podcast-episode-view" class="podcast-episode-view" hidden>
+      <header class="episode-header">
+        <h2 id="episode-title" class="episode-title"></h2>
+        <p id="episode-meta" class="episode-meta"></p>
+      </header>
+
+      <div id="episode-error-card" class="episode-error-card" hidden>
+        <strong>Episode incomplete</strong>
+        <p id="episode-error-message"></p>
+      </div>
+
+      <div id="episode-player-card" class="episode-player-card">
+        <audio id="podcast-audio" preload="metadata"></audio>
+
+        <button id="player-play-btn" class="player-play-btn" type="button"
+          aria-label="Play or pause">
+          <svg id="player-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+          <svg id="player-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </button>
+
+        <div class="player-speakers-col">
+          <span id="player-host-a-label" class="player-speaker-label speaker-a">Lyra</span>
+          <span id="player-host-b-label" class="player-speaker-label speaker-b">Patrick</span>
+        </div>
+
+        <div id="player-timeline" class="player-timeline" role="slider" tabindex="0"
+          aria-label="Playback position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="timeline-track-a" class="timeline-track timeline-track-a"></div>
+          <div id="timeline-track-b" class="timeline-track timeline-track-b"></div>
+          <div id="timeline-playhead" class="timeline-playhead" aria-hidden="true"></div>
+        </div>
+
+        <div class="player-time-col">
+          <span id="player-current-time" class="player-time-current">0:00</span>
+          <span id="player-total-time" class="player-time-total">0:00</span>
+        </div>
+
+        <button id="player-rate-btn" class="player-rate-btn" type="button" title="Playback speed">
+          1×
+        </button>
+      </div>
+
+      <div class="episode-actions-bar">
+        <a id="episode-download-btn" class="btn btn-primary btn-sm" href="#" download>Download MP3</a>
+        <button id="episode-open-folder-btn" class="btn btn-ghost btn-sm" type="button">Open folder</button>
+        <button id="episode-delete-btn" class="btn btn-ghost btn-sm btn-danger-text" type="button">Delete</button>
+      </div>
+
+      <p id="episode-factcheck-note" class="episode-factcheck-note" hidden></p>
+
+      <div id="episode-transcript" class="episode-transcript" aria-label="Episode transcript"></div>
+
+      <details id="episode-omitted-box" class="episode-omitted-box" hidden>
+        <summary>What was left out</summary>
+        <ul id="episode-omitted-list" class="episode-omitted-list"></ul>
+      </details>
+    </article>
+  </section>
+
+  <audio id="podcast-sample-audio" preload="none" hidden></audio>
+</section>
