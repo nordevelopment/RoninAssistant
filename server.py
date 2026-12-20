@@ -6,11 +6,12 @@ import asyncio
 from contextlib import asynccontextmanager
 import mimetypes
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from starlette.types import Scope
 
 # Ensure ES modules and stylesheets get strict MIME types even when Windows registry overrides them.
@@ -60,6 +61,16 @@ class RevalidatingStaticFiles(StaticFiles):
         return response
 
 
+class ThemePreferenceRequest(BaseModel):
+    theme: Literal["dark", "light"]
+
+
+def _render_index_html(theme: str) -> str:
+    safe_theme = theme if theme in ("dark", "light") else "dark"
+    html = (UI_DIR / "index.html").read_text(encoding="utf-8")
+    return html.replace('data-theme="dark"', f'data-theme="{safe_theme}"', 1)
+
+
 def create_app(
     agent: MainAgent | None = None,
     agent_factory: Callable[[], MainAgent] | None = None,
@@ -106,8 +117,29 @@ def create_app(
         application.mount("/static", RevalidatingStaticFiles(directory=str(UI_DIR)), name="static")
 
     @application.get("/")
-    async def index() -> FileResponse:
-        return FileResponse(UI_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+    async def index() -> HTMLResponse:
+        bridge: AgentBridge | None = getattr(application.state, "bridge", None)
+        theme = bridge.get_theme() if bridge is not None else "dark"
+        return HTMLResponse(
+            content=_render_index_html(theme),
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @application.get("/api/theme")
+    async def get_theme() -> dict[str, str]:
+        bridge: AgentBridge | None = getattr(application.state, "bridge", None)
+        if bridge is None:
+            raise HTTPException(status_code=503, detail="Bridge is not initialized")
+        return {"theme": bridge.get_theme()}
+
+    @application.put("/api/theme")
+    async def put_theme(payload: ThemePreferenceRequest) -> dict[str, str]:
+        bridge: AgentBridge | None = getattr(application.state, "bridge", None)
+        if bridge is None:
+            raise HTTPException(status_code=503, detail="Bridge is not initialized")
+        theme = bridge.set_theme(payload.theme)
+        await bridge.enqueue_broadcast({"type": "theme", "theme": theme})
+        return {"theme": theme}
 
     @application.get("/health")
     async def health() -> dict[str, Any]:

@@ -34,8 +34,6 @@ MIN_WINDOW_WIDTH = 680
 MIN_WINDOW_HEIGHT = 520
 APP_BACKGROUND_COLOR = "#0b0e14"
 WINDOW_STATE_PATH = ROOT_DIR / "data" / "window_state.json"
-# webview defaults to private_mode=True, which wipes localStorage (theme choice) on every exit.
-WEBVIEW_STORAGE_DIR = ROOT_DIR / "data" / "webview_storage"
 # Exceeds uvicorn graceful shutdown (2s) + bridge.stop() task/broadcaster budget (4s) so SQLite closes cleanly.
 EMBEDDED_SERVER_STOP_TIMEOUT = 8.0
 
@@ -456,12 +454,9 @@ class DesktopWidgetApp:
 
         try:
             # debug=True enables WebView2 DevTools (F12 / right-click -> Inspect).
-            WEBVIEW_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
             webview.start(
                 icon=icon_arg,
                 debug=config.DEBUG,
-                private_mode=False,
-                storage_path=str(WEBVIEW_STORAGE_DIR),
             )
         finally:
             self._persist_geometry()

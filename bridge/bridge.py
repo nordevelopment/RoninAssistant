@@ -30,12 +30,16 @@ from tools import get_tools_info
 log = logging.getLogger("pyaiagent.bridge")
 
 VALID_REASONING_LEVELS = frozenset({"off", "none", "low", "medium", "high", "auto", "default"})
+VALID_THEMES = frozenset({"dark", "light"})
+DEFAULT_THEME = "dark"
 
 
 class AgentBridge:
     """Thread-safe bridge between MainAgent, SQLite stores, background runners, and WebSocket clients."""
 
     VALID_REASONING_LEVELS = VALID_REASONING_LEVELS
+    VALID_THEMES = VALID_THEMES
+    DEFAULT_THEME = DEFAULT_THEME
 
     def __init__(
         self,
@@ -129,6 +133,7 @@ class AgentBridge:
         self._current_round: int | None = None
         self._is_busy: bool = False
         self._active_session_id: str = ""
+        self._theme: str = DEFAULT_THEME
         self._pending_confirms: dict[str, tuple[threading.Event, dict[str, Any]]] = {}
 
     def _build_task_agent(self) -> MainAgent:
@@ -168,6 +173,25 @@ class AgentBridge:
         if isinstance(agent_name, str) and is_valid_agent_name(agent_name):
             if self.profile_store.exists(agent_name):
                 self.agent.agent_name = agent_name
+        theme = saved.get("theme")
+        if isinstance(theme, str):
+            normalized_theme = theme.strip().lower()
+            if normalized_theme in VALID_THEMES:
+                with self._state_lock:
+                    self._theme = normalized_theme
+
+    def get_theme(self) -> str:
+        with self._state_lock:
+            return self._theme
+
+    def set_theme(self, theme: str) -> str:
+        normalized = str(theme or "").strip().lower()
+        if normalized not in VALID_THEMES:
+            raise ValueError(f"Invalid theme: {theme!r}")
+        self.store.update_settings({"theme": normalized})
+        with self._state_lock:
+            self._theme = normalized
+        return normalized
 
     async def start(self) -> None:
         """Initialize store session, bind event loop, and start ordered broadcaster."""

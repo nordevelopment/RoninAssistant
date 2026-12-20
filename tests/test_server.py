@@ -701,6 +701,36 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(extracted["items"][0]["key"], "test.runner")
                 self.assertEqual(ws.receive_json()["type"], "memory_updated")
 
+    def test_theme_persistence_ssr_and_ws_broadcast(self) -> None:
+        with TestClient(self.app) as client:
+            self.assertEqual(client.get("/api/theme").json(), {"theme": "dark"})
+            index_dark = client.get("/")
+            self.assertEqual(index_dark.status_code, 200)
+            self.assertIn('<html lang="en" data-theme="dark">', index_dark.text)
+            self.assertNotIn("theme-boot.js", index_dark.text)
+
+            invalid = client.put("/api/theme", json={"theme": "neon"})
+            self.assertEqual(invalid.status_code, 422)
+
+            with client.websocket_connect("/ws") as ws:
+                self._receive_handshake(ws)
+                saved = client.put("/api/theme", json={"theme": "light"})
+                self.assertEqual(saved.status_code, 200)
+                self.assertEqual(saved.json(), {"theme": "light"})
+                self.assertEqual(ws.receive_json(), {"type": "theme", "theme": "light"})
+
+            self.assertEqual(client.get("/api/theme").json(), {"theme": "light"})
+            index_light = client.get("/")
+            self.assertIn('<html lang="en" data-theme="light">', index_light.text)
+
+        # New app instance against the same SQLite DB must restore the saved theme immediately
+        with patch("core.agent.OpenAI"):
+            restarted_agent = MainAgent(workspace=self.workspace)
+        restarted_app = server.create_app(agent=restarted_agent, db_path=self.db_path)
+        with TestClient(restarted_app) as client:
+            self.assertEqual(client.get("/api/theme").json(), {"theme": "light"})
+            self.assertIn('<html lang="en" data-theme="light">', client.get("/").text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,7 +33,7 @@ async function bootstrap() {
   const sendCommand = (payload) => (wsClient ? wsClient.sendCommand(payload) : false);
 
   const topbar = createTopbar({ state, sendCommand });
-  createThemeToggle();
+  const themeToggle = createThemeToggle();
 
   try {
     await mountViewPartials([
@@ -182,6 +182,11 @@ async function bootstrap() {
 
     if (type === "cleared") {
       chatView.clear();
+      return;
+    }
+
+    if (type === "theme") {
+      themeToggle.applyTheme(event.theme);
       return;
     }
 

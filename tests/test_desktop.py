@@ -366,7 +366,7 @@ class DesktopTests(unittest.TestCase):
                 patch.object(desktop, "ensure_server_started", return_value=(None, None)),
                 patch.object(desktop, "stop_embedded_server"),
                 patch.object(desktop.webview, "create_window", return_value=fake_window) as mock_create,
-                patch.object(desktop.webview, "start"),
+                patch.object(desktop.webview, "start") as mock_start,
                 patch("ui.win_tray.create_app_icon_file", return_value=fake_icon),
                 patch("ui.win_tray.WinTrayController"),
             ):
@@ -375,6 +375,10 @@ class DesktopTests(unittest.TestCase):
             mock_create.assert_called_once()
             self.assertTrue(mock_create.call_args.kwargs.get("text_select"))
             self.assertIn(app._on_loaded, fake_window.events.loaded.handlers)
+            mock_start.assert_called_once()
+            self.assertNotIn("storage_path", mock_start.call_args.kwargs)
+            self.assertNotIn("private_mode", mock_start.call_args.kwargs)
+            self.assertFalse(hasattr(desktop, "WEBVIEW_STORAGE_DIR"))
 
 
 if __name__ == "__main__":

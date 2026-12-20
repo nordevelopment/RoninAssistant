@@ -92,7 +92,7 @@ flowchart LR
   - `clipboard.js` — clipboard copy with `execCommand("copy")` fallback for WebView2 and global click delegation for `.copy-code-btn`.
   - `dom.js` — strict `requireEl()` helper that fails fast if a required DOM element is missing.
   - `format.js` — formats durations, timestamps, log times, and temporary saved banners.
-- `ui/components/` — shared shell controllers: `sidebar.js` (tabs, chat sessions, task badge, mobile drawer), `topbar.js` (title, model badge, status pill, reasoning selector, global errors), `theme-toggle.js` (dark/light switch, persisted in `localStorage`; `core/theme-boot.js` applies it before first paint), and `toast.js` (background task completion popups).
+- `ui/components/` - shared shell controllers: `sidebar.js` (tabs, chat sessions, task badge, mobile drawer), `topbar.js` (title, model badge, status pill, reasoning selector, global errors), `theme-toggle.js` (dark/light switch, persisted in SQLite `settings` via `/api/theme` and injected into `<html data-theme>` by `server.py` before first paint), and `toast.js` (background task completion popups).
 - `ui/views/` - 6 self-contained screens (each with `.html`, `.css`, `.js`):
   - `chat/` - streaming chat, collapsible tool step logs, dangerous-tool confirm cards, image picker/paste/drag-and-drop, image lightbox, and one-click "Extract memories" action.
   - `council/` - AI Council launcher, 2-6 participant and moderator picker, persona editor modal, live 3-stage streaming cards, and council history.
