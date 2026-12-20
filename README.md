@@ -39,7 +39,17 @@ pip install -r requirements.txt
 
 ## Configuration (`.env`)
 
-Create a `.env` file in the project root:
+Copy [.env.example](.env.example) to `.env` in the project root and set at least `AI_API_KEY`, `AI_API_URL`, and `AI_MODEL` (`.env` is gitignored so your credentials stay local):
+
+```powershell
+# Windows (PowerShell)
+Copy-Item .env.example .env
+```
+
+```bash
+# macOS / Linux
+cp .env.example .env
+```
 
 ### Core Settings
 
