@@ -25,7 +25,7 @@ class AgentProfileStore:
     def agents_dir(self) -> Path:
         if self._agents_dir is not None:
             return self._agents_dir
-        return config.BASE_DIR / "agents"
+        return config.AGENTS_DIR
 
     def _resolve_profile_dir(self, name: str) -> Path:
         if not is_valid_agent_name(name):

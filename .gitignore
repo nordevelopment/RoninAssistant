@@ -7,3 +7,8 @@ workspace/
 data/
 piper_tts/models/
 *.db
+dist/
+build/
+.build_cache/
+packaging/windows/ronin.ico
+packaging/windows/staging/

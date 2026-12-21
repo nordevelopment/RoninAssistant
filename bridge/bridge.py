@@ -9,11 +9,12 @@ from pathlib import Path
 import threading
 from typing import Any, Callable
 
+from dotenv import dotenv_values
 from fastapi import WebSocket
 
 import config
 from bridge.handlers import COMMAND_HANDLERS
-from bridge.presenters import build_display_history, mask_api_url
+from bridge.presenters import build_display_history, mask_api_key, mask_api_url
 from core.agent import AgentCancelledError, DANGEROUS_TOOLS, MainAgent
 from core.council import CouncilCancelledError, CouncilRunner
 from core.council_store import CouncilStore
@@ -55,12 +56,19 @@ class AgentBridge:
         podcast_store: PodcastStore | None = None,
         podcasts_dir: Path | None = None,
         tts_catalog: TTSCatalog | None = None,
+        env_file: Path | None = None,
     ) -> None:
         self.agent = agent
         self.profile_store = AgentProfileStore(agents_dir=agents_dir)
         self._owns_store = store is None
         self.store = store if store is not None else ChatStore(db_path=db_path)
         effective_db_path = db_path if db_path is not None else self.store.db_path
+        if env_file is not None:
+            self.env_file = Path(env_file)
+        elif db_path is not None:
+            self.env_file = Path(db_path).parent / ".env"
+        else:
+            self.env_file = config.ENV_FILE
         self._owns_task_store = task_store is None
         self.task_store = task_store if task_store is not None else TaskStore(db_path=effective_db_path)
         self._owns_council_store = council_store is None
@@ -102,13 +110,13 @@ class AgentBridge:
             store=self.podcast_store,
             tts_catalog=self.tts_catalog,
             upload_staging=self.upload_staging,
-            client_getter=lambda: self.agent.client,
+            client_getter=self._get_llm_client,
             default_model_getter=lambda: self.agent.model,
             on_event=self._on_podcast_event,
         )
         self.council_runner = CouncilRunner(
             store=self.council_store,
-            client_getter=lambda: self.agent.client,
+            client_getter=self._get_llm_client,
             default_model_getter=lambda: self.agent.model,
             default_temperature_getter=lambda: float(getattr(self.agent, "temperature", config.TEMPERATURE)),
             reasoning_level_getter=lambda: self.agent.reasoning_level,
@@ -136,11 +144,19 @@ class AgentBridge:
         self._theme: str = DEFAULT_THEME
         self._pending_confirms: dict[str, tuple[threading.Event, dict[str, Any]]] = {}
 
+    def _get_llm_client(self) -> Any:
+        if hasattr(self.agent, "require_client"):
+            return self.agent.require_client()
+        return self.agent.client
+
     def _build_task_agent(self) -> MainAgent:
         task_agent = MainAgent(
             workspace=self.agent.workspace,
             agent_name=getattr(self.agent, "agent_name", "main"),
             memory_store=self.memory_store,
+            api_key=getattr(self.agent, "api_key", None),
+            api_url=getattr(self.agent, "api_url", None),
+            allow_missing_config=True,
         )
         task_agent.model = self.agent.model
         task_agent.reasoning_level = self.agent.reasoning_level
@@ -150,10 +166,42 @@ class AgentBridge:
         return task_agent
 
     def _apply_saved_settings(self) -> None:
+        env_values: dict[str, str | None] = {}
+        if self.env_file.is_file():
+            try:
+                env_values = dict(dotenv_values(self.env_file))
+            except OSError:
+                log.warning("Could not read .env file at %s", self.env_file, exc_info=True)
+
         saved = self.store.get_settings()
+        env_api_key = env_values.get("AI_API_KEY")
+        next_api_key = (
+            env_api_key.strip()
+            if isinstance(env_api_key, str) and config.is_configured_api_key(env_api_key)
+            else None
+        )
+
+        saved_api_url = saved.get("api_url")
+        env_api_url = env_values.get("AI_API_URL")
+        next_api_url: str | None = None
+        if isinstance(saved_api_url, str) and saved_api_url.strip():
+            next_api_url = saved_api_url.strip()
+        elif isinstance(env_api_url, str) and env_api_url.strip():
+            next_api_url = env_api_url.strip()
+
+        if (next_api_key is not None or next_api_url is not None) and hasattr(self.agent, "update_api_config"):
+            try:
+                self.agent.update_api_config(api_key=next_api_key, api_url=next_api_url)
+            except ValueError:
+                log.warning("Ignoring invalid persisted API configuration")
+
         model = saved.get("model")
         if isinstance(model, str) and model.strip():
             self.agent.model = model.strip()
+        else:
+            env_model = env_values.get("AI_MODEL")
+            if isinstance(env_model, str) and env_model.strip():
+                self.agent.model = env_model.strip()
         if "temperature" in saved:
             try:
                 self.agent.temperature = float(saved["temperature"])
@@ -290,6 +338,11 @@ class AgentBridge:
             current_round = self._current_round
             busy = self._is_busy
             session_id = self._active_session_id
+        missing_config = (
+            self.agent.get_missing_config()
+            if hasattr(self.agent, "get_missing_config")
+            else config.get_missing_config()
+        )
         return {
             "status": status,
             "busy": busy,
@@ -300,6 +353,8 @@ class AgentBridge:
             "reasoning_level": self.agent.reasoning_level,
             "history_length": len(self.agent.messages),
             "last_stats": dict(self.agent.last_stats),
+            "api_configured": len(missing_config) == 0,
+            "missing_config": missing_config,
         }
 
     def get_sessions_payload(self) -> dict[str, Any]:
@@ -332,6 +387,14 @@ class AgentBridge:
         }
 
     def get_settings_payload(self) -> dict[str, Any]:
+        raw_api_key = getattr(self.agent, "api_key", None)
+        if raw_api_key is None:
+            raw_api_key = config.API_KEY
+        missing_config = (
+            self.agent.get_missing_config()
+            if hasattr(self.agent, "get_missing_config")
+            else config.get_missing_config()
+        )
         return {
             "type": "settings",
             "settings": {
@@ -341,7 +404,12 @@ class AgentBridge:
                 "max_tool_rounds": int(getattr(self.agent, "max_tool_rounds", config.MAX_TOOL_ROUNDS)),
                 "max_history_turns": int(getattr(self.agent, "max_history_turns", config.MAX_HISTORY_TURNS)),
                 "workspace": str(self.agent.workspace),
-                "api_url": mask_api_url(config.API_URL),
+                "api_url": mask_api_url(getattr(self.agent, "api_url", None) or config.API_URL),
+                "api_key_configured": config.is_configured_api_key(raw_api_key),
+                "api_key_masked": mask_api_key(raw_api_key),
+                "api_configured": len(missing_config) == 0,
+                "missing_config": missing_config,
+                "env_file": str(self.env_file),
             },
         }
 

@@ -121,9 +121,19 @@ Available slash commands:
 - `/help` - list available commands
 - `/exit`, `/quit` - exit CLI
 
-### 4. Tests
+### 4. Windows Installer & Portable Build
 
-Run the full unit and integration test suite (108 tests):
+Build a self-contained Windows x64 installer (`dist/RoninAssistant-Setup-<ver>-x64.exe`, NSIS) and Portable ZIP (`dist/RoninAssistant-<ver>-win64-portable.zip`) with bundled `python-build-standalone` 3.13 + locked dependencies (no system Python, no `%LOCALAPPDATA%` required):
+
+```powershell
+.\packaging\windows\build.ps1
+```
+
+Both installed and portable layouts keep code (`app/`, `python/`) cleanly separated from user data (`data/`, `agents/`, `workspace/`, `.env`) inside the chosen folder (e.g. `C:\RoninAssistant` or `E:\App\RoninAssistant`), so upgrades replace only runtime/code directories and preserve user data.
+
+### 5. Tests
+
+Run the full unit and integration test suite:
 
 ```powershell
 python -m unittest discover -s tests -v

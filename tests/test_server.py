@@ -433,6 +433,7 @@ class ServerTests(unittest.TestCase):
                     "temperature": 0.4,
                     "max_tool_rounds": 12,
                     "max_history_turns": 60,
+                    "api_url": "https://custom.example.com/v1",
                 })
                 upd_settings = ws.receive_json()
                 _sessions = ws.receive_json()
@@ -442,8 +443,30 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(upd_settings["settings"]["temperature"], 0.4)
                 self.assertEqual(upd_settings["settings"]["max_tool_rounds"], 12)
                 self.assertEqual(upd_settings["settings"]["max_history_turns"], 60)
+                self.assertEqual(upd_settings["settings"]["api_url"], "https://custom.example.com/v1")
+                self.assertEqual(self.agent.api_url, "https://custom.example.com/v1")
                 self.assertEqual(state_after["model"], "test/custom-model")
                 self.assertEqual(state_after["reasoning_level"], "low")
+
+                # Saving another setting with unchanged api_url keeps the same client instance
+                client_before = self.agent.client
+                ws.send_json({
+                    "type": "update_settings",
+                    "temperature": 0.5,
+                    "api_url": "https://custom.example.com/v1",
+                })
+                upd_settings2 = ws.receive_json()
+                _sessions2 = ws.receive_json()
+                _state2 = ws.receive_json()
+                self.assertEqual(upd_settings2["settings"]["temperature"], 0.5)
+                self.assertIs(self.agent.client, client_before)
+
+                # Invalid API URL returns a protocol error and does not mutate the agent
+                ws.send_json({"type": "update_settings", "api_url": "ftp://bad.example.com/v1"})
+                url_err = ws.receive_json()
+                self.assertEqual(url_err["type"], "error")
+                self.assertEqual(url_err["stage"], "protocol")
+                self.assertEqual(self.agent.api_url, "https://custom.example.com/v1")
 
                 ws.send_json({"type": "update_settings", "temperature": 5.0})
                 temp_err = ws.receive_json()
@@ -467,9 +490,14 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(init_state["agent_name"], "main")
                 ws2.send_json({"type": "get_settings"})
                 persisted = ws2.receive_json()["settings"]
-                self.assertEqual(persisted["temperature"], 0.4)
+                self.assertEqual(persisted["temperature"], 0.5)
                 self.assertEqual(persisted["max_tool_rounds"], 12)
                 self.assertEqual(persisted["max_history_turns"], 60)
+                self.assertEqual(persisted["api_url"], "https://custom.example.com/v1")
+                self.assertEqual(fresh_agent.api_url, "https://custom.example.com/v1")
+                with patch("core.agent.OpenAI"):
+                    task_agent = app2.state.bridge._build_task_agent()
+                self.assertEqual(task_agent.api_url, "https://custom.example.com/v1")
 
     def test_modular_ui_assets_and_mime_types(self) -> None:
         with TestClient(self.app) as client:
@@ -730,6 +758,82 @@ class ServerTests(unittest.TestCase):
         with TestClient(restarted_app) as client:
             self.assertEqual(client.get("/api/theme").json(), {"theme": "light"})
             self.assertIn('<html lang="en" data-theme="light">', client.get("/").text)
+
+    def test_first_run_missing_api_key_configure_in_settings_and_persist_to_env(self) -> None:
+        import config
+
+        db_path = self.workspace / "first_run.db"
+        env_file = self.workspace / ".env.test"
+        with patch.object(config, "API_KEY", "your-api-key-here"), patch("core.agent.OpenAI"):
+            unconfigured_agent = MainAgent(workspace=self.workspace, allow_missing_config=True)
+
+        app1 = server.create_app(agent=unconfigured_agent, db_path=db_path, env_file=env_file)
+        with TestClient(app1) as client:
+            with client.websocket_connect("/ws") as ws:
+                init_state, _, _ = self._receive_handshake(ws)
+                self.assertFalse(init_state["api_configured"])
+                self.assertIn("AI_API_KEY", init_state["missing_config"])
+
+                # Chat is rejected cleanly with config error before API key is configured
+                ws.send_json({"type": "chat", "text": "Hello"})
+                cfg_err = ws.receive_json()
+                self.assertEqual(cfg_err["type"], "error")
+                self.assertEqual(cfg_err["stage"], "config")
+
+                # Placeholder API key is rejected
+                ws.send_json({"type": "update_settings", "api_key": "your-api-key-here"})
+                bad_key = ws.receive_json()
+                self.assertEqual(bad_key["type"], "error")
+                self.assertEqual(bad_key["stage"], "protocol")
+
+                # Save real API key + API URL + model
+                secret_key = "sk-or-v1-supersecret9876"
+                with patch("core.agent.OpenAI"):
+                    ws.send_json({
+                        "type": "update_settings",
+                        "model": "openai/gpt-5",
+                        "api_url": "https://openrouter.ai/api/v1",
+                        "api_key": secret_key,
+                    })
+                    upd_settings = ws.receive_json()
+                    _sessions = ws.receive_json()
+                    upd_state = ws.receive_json()
+
+                settings_obj = upd_settings["settings"]
+                self.assertTrue(settings_obj["api_key_configured"])
+                self.assertTrue(settings_obj["api_configured"])
+                self.assertEqual(settings_obj["api_key_masked"], "sk-o••••9876")
+                self.assertNotIn(secret_key, json.dumps(upd_settings))
+                self.assertTrue(upd_state["api_configured"])
+                self.assertEqual(upd_state["missing_config"], [])
+
+                # Secret is written to .env and NEVER persisted in SQLite settings table
+                env_text = env_file.read_text(encoding="utf-8")
+                self.assertIn(f"AI_API_KEY={secret_key}", env_text)
+                self.assertIn("AI_API_URL=https://openrouter.ai/api/v1", env_text)
+                self.assertIn("AI_MODEL=openai/gpt-5", env_text)
+                self.assertNotIn("api_key", app1.state.bridge.store.get_settings())
+
+                # Saving another setting with blank api_key preserves the existing key
+                ws.send_json({"type": "update_settings", "temperature": 0.6, "api_key": ""})
+                upd_settings2 = ws.receive_json()
+                _sessions2 = ws.receive_json()
+                _state2 = ws.receive_json()
+                self.assertEqual(upd_settings2["settings"]["temperature"], 0.6)
+                self.assertTrue(upd_settings2["settings"]["api_key_configured"])
+                self.assertEqual(unconfigured_agent.api_key, secret_key)
+
+        # Restarting server restores API key from the isolated .env file
+        with patch.object(config, "API_KEY", ""), patch("core.agent.OpenAI"):
+            restarted_agent = MainAgent(workspace=self.workspace, allow_missing_config=True)
+            app2 = server.create_app(agent=restarted_agent, db_path=db_path, env_file=env_file)
+            with TestClient(app2) as client2:
+                with client2.websocket_connect("/ws") as ws2:
+                    state2, _, _ = self._receive_handshake(ws2)
+                    self.assertTrue(state2["api_configured"])
+                    self.assertEqual(restarted_agent.api_key, secret_key)
+                    self.assertEqual(restarted_agent.api_url, "https://openrouter.ai/api/v1")
+                    self.assertEqual(restarted_agent.model, "openai/gpt-5")
 
 
 if __name__ == "__main__":

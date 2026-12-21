@@ -5,8 +5,21 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlparse
 
+import config
 from core.images import extract_user_message_parts
 from helpers import describe_tool_call, describe_tool_result
+
+
+def mask_api_key(raw_key: str | None) -> str:
+    """Return a safe masked preview of an API key without exposing the secret."""
+    if not config.is_configured_api_key(raw_key):
+        return ""
+    cleaned = str(raw_key).strip()
+    if len(cleaned) <= 4:
+        return "••••••"
+    if len(cleaned) <= 8:
+        return f"••••{cleaned[-2:]}"
+    return f"{cleaned[:4]}••••{cleaned[-4:]}"
 
 
 def mask_api_url(raw_url: str | None) -> str:

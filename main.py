@@ -180,7 +180,8 @@ def main():
         memory_store=memory_store,
     )
 
-    history_file = config.BASE_DIR / ".chat_history"
+    history_file = config.CLI_HISTORY_PATH
+    history_file.parent.mkdir(parents=True, exist_ok=True)
     session: PromptSession | None = None
     if sys.stdin.isatty():
         try:

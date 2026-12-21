@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import WebSocket
 
+import config
+from bridge.presenters import mask_api_url
+from core.agent import normalize_api_key, normalize_api_url
 from core.profiles import is_valid_agent_name
 
 if TYPE_CHECKING:
@@ -141,6 +144,69 @@ async def handle_update_settings(bridge: AgentBridge, ws: WebSocket, data: dict[
             await bridge.send_error(ws, "Лимит истории должен быть от 1 до 200", stage="protocol")
             return
         updates["max_history_turns"] = turns
+
+    if "api_url" in data:
+        raw_api_url = data.get("api_url")
+        if not isinstance(raw_api_url, str):
+            await bridge.send_error(ws, "API endpoint must be a valid http:// or https:// URL", stage="protocol")
+            return
+        try:
+            normalized_api_url = normalize_api_url(raw_api_url)
+        except ValueError as exc:
+            await bridge.send_error(ws, str(exc), stage="protocol")
+            return
+        current_api_url = getattr(bridge.agent, "api_url", None) or config.API_URL
+        if normalized_api_url != mask_api_url(current_api_url):
+            updates["api_url"] = normalized_api_url
+
+    new_api_key: str | None = None
+    if "api_key" in data:
+        raw_api_key = data.get("api_key")
+        if raw_api_key is not None and not isinstance(raw_api_key, str):
+            await bridge.send_error(ws, "API key must be a string", stage="protocol")
+            return
+        if isinstance(raw_api_key, str) and raw_api_key.strip():
+            try:
+                new_api_key = normalize_api_key(raw_api_key)
+            except ValueError as exc:
+                await bridge.send_error(ws, str(exc), stage="protocol")
+                return
+
+    if new_api_key is not None or "api_url" in updates:
+        close_previous = not (
+            bridge.council_runner.is_running or bridge.podcast_runner.is_running
+        )
+        try:
+            bridge.agent.update_api_config(
+                api_key=new_api_key,
+                api_url=updates.get("api_url"),
+                close_previous=close_previous,
+            )
+        except Exception as exc:
+            await bridge.send_error(ws, f"Failed to update API configuration: {exc}", stage="server")
+            return
+
+    env_updates: dict[str, str] = {}
+    if new_api_key is not None:
+        env_updates["AI_API_KEY"] = new_api_key
+    if "api_url" in updates:
+        env_updates["AI_API_URL"] = updates["api_url"]
+    elif new_api_key is not None:
+        active_url = str(getattr(bridge.agent, "api_url", None) or config.API_URL or "").strip()
+        if active_url:
+            env_updates["AI_API_URL"] = active_url
+    if "model" in updates:
+        env_updates["AI_MODEL"] = updates["model"]
+    elif new_api_key is not None:
+        active_model = str(getattr(bridge.agent, "model", None) or config.AI_MODEL or "").strip()
+        if active_model:
+            env_updates["AI_MODEL"] = active_model
+    if env_updates:
+        try:
+            config.update_env_file(bridge.env_file, env_updates)
+        except OSError as exc:
+            await bridge.send_error(ws, f"Failed to write .env file: {exc}", stage="server")
+            return
 
     if "model" in updates:
         bridge.agent.model = updates["model"]

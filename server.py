@@ -84,12 +84,17 @@ def create_app(
     podcast_store: PodcastStore | None = None,
     podcasts_dir: Path | None = None,
     tts_catalog: TTSCatalog | None = None,
+    env_file: Path | None = None,
 ) -> FastAPI:
     """Create the FastAPI application with WebSocket, UI static hosting, and health endpoints."""
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        active_agent = agent if agent is not None else (agent_factory() if agent_factory else MainAgent())
+        active_agent = (
+            agent
+            if agent is not None
+            else (agent_factory() if agent_factory else MainAgent(allow_missing_config=True))
+        )
         bridge = AgentBridge(
             active_agent,
             store=store,
@@ -102,6 +107,7 @@ def create_app(
             podcast_store=podcast_store,
             podcasts_dir=podcasts_dir,
             tts_catalog=tts_catalog,
+            env_file=env_file,
         )
         await bridge.start()
         application.state.bridge = bridge

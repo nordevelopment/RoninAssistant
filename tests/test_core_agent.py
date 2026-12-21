@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
-from core.agent import AgentCancelledError, MainAgent
+from core.agent import AgentCancelledError, MainAgent, normalize_api_key, normalize_api_url
 
 
 def make_chunk(
@@ -687,6 +687,66 @@ class CoreAgentTests(unittest.TestCase):
         self.assertEqual(len(kept), 2)
         self.assertEqual(kept[0]["content"], "Latest turn")
         self.assertEqual(agent.session_summary, "Existing summary")
+
+    def test_normalize_api_url_and_set_api_url_rebuilds_client(self) -> None:
+        self.assertEqual(
+            normalize_api_url("  https://api.example.com/v1  "),
+            "https://api.example.com/v1",
+        )
+        for bad in ("", "   ", "ftp://example.com/v1", "not-a-url", "https://:8080/v1", "https://ex ample.com/v1"):
+            with self.assertRaises(ValueError):
+                normalize_api_url(bad)
+
+        first_client = Mock()
+        second_client = Mock()
+        third_client = Mock()
+        with patch("core.agent.OpenAI", side_effect=[first_client, second_client, third_client]) as mock_openai:
+            agent = MainAgent(workspace=self.workspace, api_url="https://initial.example/v1")
+            self.assertEqual(agent.api_url, "https://initial.example/v1")
+            self.assertIs(agent.client, first_client)
+
+            # Same URL is a no-op and does not recreate the client
+            agent.set_api_url("https://initial.example/v1")
+            self.assertEqual(mock_openai.call_count, 1)
+            first_client.close.assert_not_called()
+
+            # New URL rebuilds the client and closes the previous one
+            agent.set_api_url("https://custom.example/v1")
+            self.assertEqual(agent.api_url, "https://custom.example/v1")
+            self.assertIs(agent.client, second_client)
+            first_client.close.assert_called_once()
+
+            # close_previous=False leaves the old client open for active background runners
+            agent.set_api_url("http://127.0.0.1:11434/v1", close_previous=False)
+            self.assertEqual(agent.api_url, "http://127.0.0.1:11434/v1")
+            self.assertIs(agent.client, third_client)
+            second_client.close.assert_not_called()
+
+    def test_soft_startup_without_api_key_and_live_activation(self) -> None:
+        self.assertEqual(normalize_api_key("  sk-test-123456  "), "sk-test-123456")
+        for bad in ("", "   ", "your-api-key-here", "sk test with space"):
+            with self.assertRaises(ValueError):
+                normalize_api_key(bad)
+
+        live_client = Mock()
+        with (
+            patch.object(config, "API_KEY", ""),
+            patch("core.agent.OpenAI", return_value=live_client) as mock_openai,
+        ):
+            agent = MainAgent(workspace=self.workspace, allow_missing_config=True)
+            self.assertFalse(agent.is_configured())
+            self.assertIn("AI_API_KEY", agent.get_missing_config())
+            self.assertIsNone(agent.client)
+            with self.assertRaises(RuntimeError):
+                agent.require_client()
+
+            agent.update_api_config(api_key="sk-live-abcdef1234", api_url="https://api.example.com/v1")
+            self.assertTrue(agent.is_configured())
+            self.assertIs(agent.require_client(), live_client)
+            mock_openai.assert_called_once_with(
+                api_key="sk-live-abcdef1234",
+                base_url="https://api.example.com/v1",
+            )
 
 
 if __name__ == "__main__":

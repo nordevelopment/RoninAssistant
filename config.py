@@ -1,9 +1,22 @@
+from collections.abc import Mapping
 import os
-import sys
-from dotenv import load_dotenv
 from pathlib import Path
+import re
+import threading
 
-load_dotenv()
+from dotenv import load_dotenv
+
+from paths import detect_install_root, resolve_app_paths
+from version import APP_DISPLAY_NAME, APP_NAME, APP_VERSION, APP_VERSION_STR
+
+BASE_DIR = Path(__file__).resolve().parent
+_DETECTED_ROOT, _IS_PACKAGED = detect_install_root(BASE_DIR)
+_ENV_FILE = _DETECTED_ROOT / ".env"
+if _ENV_FILE.is_file():
+    load_dotenv(dotenv_path=_ENV_FILE)
+else:
+    load_dotenv()
+
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
 API_KEY = os.getenv("AI_API_KEY")
@@ -15,58 +28,142 @@ MAX_TOOL_ROUNDS = int(os.getenv("MAX_TOOL_ROUNDS", "6"))
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0.2"))
 REASONING_LEVEL = os.getenv("REASONING_LEVEL", "medium")
 
-APP_VERSION = 1.0
 
-def get_missing_config() -> list[str]:
+PLACEHOLDER_API_KEYS = frozenset({
+    "your-api-key-here",
+    "your_api_key_here",
+    "changeme",
+    "sk-...",
+})
+
+_ENV_WRITE_LOCK = threading.Lock()
+_ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+
+
+def is_configured_api_key(raw_key: str | None) -> bool:
+    """Return True if raw_key is a non-empty, non-placeholder API key."""
+    if not isinstance(raw_key, str):
+        return False
+    cleaned = raw_key.strip()
+    return bool(cleaned) and cleaned.lower() not in PLACEHOLDER_API_KEYS
+
+
+def get_missing_config(
+    *,
+    api_key: str | None = None,
+    api_url: str | None = None,
+    ai_model: str | None = None,
+) -> list[str]:
+    effective_key = API_KEY if api_key is None else api_key
+    effective_url = API_URL if api_url is None else api_url
+    effective_model = AI_MODEL if ai_model is None else ai_model
+
     missing = []
-    if not API_KEY or not str(API_KEY).strip():
+    if not is_configured_api_key(effective_key):
         missing.append("AI_API_KEY")
-    if not API_URL or not str(API_URL).strip():
+    if not effective_url or not str(effective_url).strip():
         missing.append("AI_API_URL")
-    if not AI_MODEL or not str(AI_MODEL).strip():
+    if not effective_model or not str(effective_model).strip():
         missing.append("AI_MODEL")
     return missing
 
 
-BASE_DIR = Path(__file__).resolve().parent
-WORKSPACE_DIR = os.getenv("WORKSPACE_DIR", "workspace")
-DEFAULT_WORKSPACE = (
-    Path(WORKSPACE_DIR) if Path(WORKSPACE_DIR).is_absolute() else BASE_DIR / WORKSPACE_DIR
-).resolve()
+def _format_env_value(value: str) -> str:
+    if "\n" in value or "\r" in value:
+        raise ValueError("Environment value cannot contain newline characters")
+    if any(ch in value for ch in (" ", "\t", "#", '"', "'")):
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{escaped}"'
+    return value
 
-_RAW_MEMORY_DB_PATH = os.getenv("MEMORY_DB_PATH", "data/memory.db")
-MEMORY_DB_PATH = (
-    Path(_RAW_MEMORY_DB_PATH)
-    if Path(_RAW_MEMORY_DB_PATH).is_absolute()
-    else BASE_DIR / _RAW_MEMORY_DB_PATH
-).resolve()
+
+def update_env_file(env_path: Path, updates: Mapping[str, str]) -> None:
+    """Atomically update or append key=value entries in a .env file while preserving comments."""
+    if not updates:
+        return
+
+    sanitized: dict[str, str] = {}
+    for raw_key, raw_value in updates.items():
+        key = str(raw_key).strip()
+        if not _ENV_KEY_RE.match(key):
+            raise ValueError(f"Invalid environment variable name: {raw_key!r}")
+        if not isinstance(raw_value, str):
+            raise ValueError(f"Environment value for {key} must be a string")
+        sanitized[key] = _format_env_value(raw_value.strip())
+
+    target = Path(env_path).resolve()
+    with _ENV_WRITE_LOCK:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        existing_lines = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
+        remaining = dict(sanitized)
+        output_lines: list[str] = []
+
+        for line in existing_lines:
+            match = _ENV_LINE_RE.match(line)
+            if match:
+                key = match.group(1)
+                if key in sanitized:
+                    if key in remaining:
+                        output_lines.append(f"{key}={remaining.pop(key)}")
+                    # Skip duplicate occurrences of an updated key
+                    continue
+            output_lines.append(line)
+
+        for key, formatted_value in remaining.items():
+            output_lines.append(f"{key}={formatted_value}")
+
+        payload = "\n".join(output_lines) + "\n"
+        tmp_path = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+        try:
+            tmp_path.write_text(payload, encoding="utf-8")
+            os.replace(tmp_path, target)
+        finally:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+
+        if target == ENV_FILE.resolve():
+            global API_KEY, API_URL, AI_MODEL
+            for key, raw_value in updates.items():
+                clean_val = raw_value.strip()
+                os.environ[key] = clean_val
+                if key == "AI_API_KEY":
+                    API_KEY = clean_val
+                elif key == "AI_API_URL":
+                    API_URL = clean_val
+                elif key == "AI_MODEL":
+                    AI_MODEL = clean_val
+
+
+APP_PATHS = resolve_app_paths(BASE_DIR)
+INSTALL_ROOT = APP_PATHS.install_root
+IS_PACKAGED = APP_PATHS.is_packaged
+ENV_FILE = APP_PATHS.env_file
+DATA_DIR = APP_PATHS.data_dir
+AGENTS_DIR = APP_PATHS.agents_dir
+LOGS_DIR = APP_PATHS.logs_dir
+WINDOW_STATE_PATH = APP_PATHS.window_state_path
+CHATS_DB_PATH = APP_PATHS.chats_db_path
+CLI_HISTORY_PATH = APP_PATHS.cli_history_path
+
+WORKSPACE_DIR = os.getenv("WORKSPACE_DIR", "workspace")
+DEFAULT_WORKSPACE = APP_PATHS.workspace_dir
+
+MEMORY_DB_PATH = APP_PATHS.memory_db_path
 MEMORY_PINNED_MAX_CHARS = max(200, int(os.getenv("MEMORY_PINNED_MAX_CHARS", "2000")))
 MEMORY_SEARCH_LIMIT = max(1, int(os.getenv("MEMORY_SEARCH_LIMIT", "8")))
 
-_RAW_PODCASTS_DIR = os.getenv("PODCASTS_DIR", "data/podcasts")
-PODCASTS_DIR = (
-    Path(_RAW_PODCASTS_DIR)
-    if Path(_RAW_PODCASTS_DIR).is_absolute()
-    else BASE_DIR / _RAW_PODCASTS_DIR
-).resolve()
+PODCASTS_DIR = APP_PATHS.podcasts_dir
 
-
-_RAW_PIPER_DIR = os.getenv("PIPER_DIR", "piper_tts")
-PIPER_DIR = (
-    Path(_RAW_PIPER_DIR).expanduser()
-    if Path(_RAW_PIPER_DIR).expanduser().is_absolute()
-    else (BASE_DIR / _RAW_PIPER_DIR).resolve()
-)
-
+PIPER_DIR = APP_PATHS.piper_dir
 # Piper shares the app interpreter (piper-tts is in requirements.txt); synthesis still runs in a
-# worker subprocess so ONNX memory is released per job and cancel can terminate it safely.
-PIPER_PYTHON = Path(os.getenv("PIPER_PYTHON", sys.executable)).expanduser()
-PIPER_MODELS_DIR = Path(
-    os.getenv("PIPER_MODELS_DIR", str(PIPER_DIR / "models"))
-).expanduser()
-PIPER_WORKER_SCRIPT = Path(
-    os.getenv("PIPER_WORKER_SCRIPT", str(PIPER_DIR / "piper_podcast_worker.py"))
-).expanduser()
+# worker subprocess via console python.exe so ONNX memory is released per job and cancel works cleanly.
+PIPER_PYTHON = APP_PATHS.python_cli_exe
+PIPER_MODELS_DIR = APP_PATHS.piper_models_dir
+PIPER_WORKER_SCRIPT = APP_PATHS.piper_worker_script
 
 
 PODCAST_MAX_UPLOAD_FILES = max(1, min(20, int(os.getenv("PODCAST_MAX_UPLOAD_FILES", "10"))))

@@ -347,6 +347,13 @@ async function bootstrap() {
           state.settings.reasoning_level = event.reasoning_level;
         }
       }
+      if (typeof event.api_configured === "boolean") {
+        state.apiConfigured = event.api_configured;
+        if (!event.api_configured && !state.didAutoOpenSettings) {
+          state.didAutoOpenSettings = true;
+          switchTab("settings");
+        }
+      }
       if (state.connected) {
         if (event.status === "waiting_confirm") {
           topbar.setStatus("waiting_confirm", "Awaiting confirmation");

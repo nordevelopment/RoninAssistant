@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import threading
 import time
 from typing import Any, Callable
@@ -71,6 +72,9 @@ class PiperTTSProvider:
             try:
                 # -I drops cwd from sys.path: the repo's `piper_tts/` folder would otherwise
                 # satisfy find_spec('piper_tts') as a namespace package.
+                run_kwargs: dict[str, Any] = {}
+                if sys.platform == "win32":
+                    run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 completed = subprocess.run(
                     [str(self.python_exe), "-I", "-c", RUNTIME_PROBE_CODE],
                     capture_output=True,
@@ -79,6 +83,7 @@ class PiperTTSProvider:
                     errors="replace",
                     timeout=RUNTIME_PROBE_TIMEOUT_S,
                     check=False,
+                    **run_kwargs,
                 )
             except subprocess.TimeoutExpired:
                 result = (False, f"Piper Python не ответил за {RUNTIME_PROBE_TIMEOUT_S:.0f} с: {self.python_exe}")
@@ -208,6 +213,9 @@ def _run_worker_subprocess(
 ) -> None:
     """Run a JSON-line streaming TTS worker subprocess with cooperative cancellation."""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"}
+    popen_kwargs: dict[str, Any] = {}
+    if sys.platform == "win32":
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -216,6 +224,7 @@ def _run_worker_subprocess(
         encoding="utf-8",
         errors="replace",
         env=env,
+        **popen_kwargs,
     )
 
     stderr_chunks: list[str] = []

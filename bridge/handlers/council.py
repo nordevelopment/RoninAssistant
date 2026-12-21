@@ -76,6 +76,14 @@ async def handle_start_council(bridge: AgentBridge, ws: WebSocket, data: dict[st
     if not question:
         await bridge.send_error(ws, "Введите вопрос для совета", stage="protocol")
         return
+    if hasattr(bridge.agent, "is_configured") and not bridge.agent.is_configured():
+        missing = ", ".join(bridge.agent.get_missing_config())
+        await bridge.send_error(
+            ws,
+            f"LLM API is not configured (missing: {missing}). Open Settings to add your API key.",
+            stage="config",
+        )
+        return
     try:
         started = bridge.start_council_run(
             question=question,

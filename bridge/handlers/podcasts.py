@@ -34,6 +34,15 @@ async def handle_start_podcast(bridge: AgentBridge, ws: WebSocket, data: dict[st
     host_b = data.get("host_b") if isinstance(data.get("host_b"), dict) else {}
     fact_check = bool(data.get("fact_check", True))
 
+    if hasattr(bridge.agent, "is_configured") and not bridge.agent.is_configured():
+        missing = ", ".join(bridge.agent.get_missing_config())
+        await bridge.send_error(
+            ws,
+            f"LLM API is not configured (missing: {missing}). Open Settings to add your API key.",
+            stage="podcast",
+        )
+        return
+
     try:
         started = bridge.start_podcast_run(
             topic=topic,

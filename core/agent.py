@@ -5,6 +5,7 @@ from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, Callable
+from urllib.parse import urlparse
 import uuid
 
 from openai import OpenAI
@@ -26,6 +27,35 @@ DANGEROUS_TOOLS = frozenset({"run_command", "replace_in_file"})
 
 class AgentCancelledError(Exception):
     """Raised when an active agent turn is cancelled."""
+
+
+def normalize_api_key(raw_key: str | None) -> str:
+    """Validate and normalize an LLM API key."""
+    if not isinstance(raw_key, str):
+        raise ValueError("API key must be a non-empty string")
+    cleaned = raw_key.strip()
+    if not cleaned or any(ch.isspace() for ch in cleaned):
+        raise ValueError("API key must not be empty or contain whitespace")
+    if not config.is_configured_api_key(cleaned):
+        raise ValueError("Please enter a real API key instead of a placeholder value")
+    return cleaned
+
+
+def normalize_api_url(raw_url: str | None) -> str:
+    """Validate and normalize an OpenAI-compatible HTTP(S) base URL."""
+    if not isinstance(raw_url, str):
+        raise ValueError("API endpoint must be a valid http:// or https:// URL")
+    cleaned = raw_url.strip()
+    if not cleaned or any(ch.isspace() for ch in cleaned):
+        raise ValueError("API endpoint must be a valid http:// or https:// URL")
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("API endpoint must be a valid http:// or https:// URL")
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError("API endpoint has an invalid port") from exc
+    return cleaned
 
 
 def _parse_tool_arguments(tool_call: dict[str, Any]) -> dict[str, Any]:
@@ -91,10 +121,34 @@ class MainAgent:
         confirm_callback: ConfirmCallback | None = None,
         memory_store: MemoryStore | None = None,
         session_id: str | None = None,
+        api_key: str | None = None,
+        api_url: str | None = None,
+        allow_missing_config: bool = False,
     ) -> None:
-        missing = config.get_missing_config()
-        if missing:
-            raise ValueError(f"Missing required .env variables: {', '.join(missing)}")
+        if api_key is not None:
+            effective_api_key = normalize_api_key(api_key) if api_key.strip() else ""
+        else:
+            effective_api_key = (
+                str(config.API_KEY).strip()
+                if config.is_configured_api_key(config.API_KEY)
+                else ""
+            )
+
+        if api_url is not None:
+            effective_api_url = normalize_api_url(api_url) if api_url.strip() else ""
+        else:
+            effective_api_url = str(config.API_URL or "").strip()
+
+        effective_model = str(config.AI_MODEL or "").strip()
+
+        if not allow_missing_config:
+            missing = config.get_missing_config(
+                api_key=effective_api_key,
+                api_url=effective_api_url,
+                ai_model=effective_model,
+            )
+            if missing:
+                raise ValueError(f"Missing required .env variables: {', '.join(missing)}")
 
         self.workspace: Path = workspace if workspace is not None else tools.WORKSPACE
         self.workspace.mkdir(parents=True, exist_ok=True)
@@ -106,8 +160,14 @@ class MainAgent:
         self.session_summary: str = ""
         self.messages: list[dict[str, Any]] = []
         self.last_stats: dict[str, Any] = {}
-        self.client = OpenAI(api_key=config.API_KEY, base_url=config.API_URL)
-        self.model: str = config.AI_MODEL
+        self.api_key: str = effective_api_key
+        self.api_url: str = effective_api_url
+        self.client: Any = (
+            OpenAI(api_key=self.api_key, base_url=self.api_url)
+            if (config.is_configured_api_key(self.api_key) and self.api_url)
+            else None
+        )
+        self.model: str = effective_model
         self.reasoning_level: str = config.REASONING_LEVEL
         self.temperature: float = config.TEMPERATURE
         self.max_tool_rounds: int = config.MAX_TOOL_ROUNDS
@@ -117,6 +177,81 @@ class MainAgent:
         self._state_lock = threading.Lock()
         self._cancel_event = threading.Event()
         self._active_stream: Any = None
+
+    def get_missing_config(self) -> list[str]:
+        """Return required LLM configuration keys that are not yet set on this agent."""
+        return config.get_missing_config(
+            api_key=self.api_key,
+            api_url=self.api_url,
+            ai_model=self.model,
+        )
+
+    def is_configured(self) -> bool:
+        """Return True when API key, endpoint URL, and model are all configured."""
+        return len(self.get_missing_config()) == 0
+
+    def require_client(self) -> Any:
+        """Return the active OpenAI client or raise a clear configuration error."""
+        with self._lock:
+            client = self.client
+            missing = self.get_missing_config()
+        if client is None or missing:
+            missing_str = ", ".join(missing) if missing else "client"
+            raise RuntimeError(
+                f"LLM API is not configured (missing: {missing_str}). "
+                "Open Settings to enter your API key, endpoint, and model."
+            )
+        return client
+
+    def update_api_config(
+        self,
+        *,
+        api_key: str | None = None,
+        api_url: str | None = None,
+        close_previous: bool = True,
+    ) -> None:
+        """Atomically update API key and/or base URL and rebuild the OpenAI client safely."""
+        next_key = normalize_api_key(api_key) if api_key is not None else None
+        next_url = normalize_api_url(api_url) if api_url is not None else None
+
+        old_client: Any = None
+        with self._lock:
+            target_key = self.api_key if next_key is None else next_key
+            target_url = self.api_url if next_url is None else next_url
+            if (
+                target_key == self.api_key
+                and target_url == self.api_url
+                and self.client is not None
+            ):
+                return
+
+            new_client: Any = (
+                OpenAI(api_key=target_key, base_url=target_url)
+                if (config.is_configured_api_key(target_key) and target_url)
+                else None
+            )
+            old_client = self.client
+            self.client = new_client
+            self.api_key = target_key
+            self.api_url = target_url
+
+        if close_previous and old_client is not None and callable(getattr(old_client, "close", None)):
+            try:
+                old_client.close()
+            except Exception:
+                log.debug("Ignoring error while closing previous OpenAI client", exc_info=True)
+
+    def set_api_key(self, api_key: str, *, close_previous: bool = True) -> str:
+        """Update the API key and rebuild the OpenAI client safely."""
+        cleaned = normalize_api_key(api_key)
+        self.update_api_config(api_key=cleaned, close_previous=close_previous)
+        return cleaned
+
+    def set_api_url(self, api_url: str, *, close_previous: bool = True) -> str:
+        """Update the API base URL and rebuild the OpenAI client safely."""
+        cleaned = normalize_api_url(api_url)
+        self.update_api_config(api_url=cleaned, close_previous=close_previous)
+        return cleaned
 
     def _emit(self, event_type: str, **payload: Any) -> None:
         if self.on_event is None:
@@ -224,7 +359,7 @@ class MainAgent:
             else f"Conversation turns to summarize:\n{transcript}"
         )
         try:
-            response = self.client.chat.completions.create(
+            response = self.require_client().chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -295,7 +430,7 @@ class MainAgent:
             elif level not in {"auto", "default"}:
                 kwargs["extra_body"] = {"reasoning": {"effort": level}}
 
-        return self.client.chat.completions.create(**kwargs)
+        return self.require_client().chat.completions.create(**kwargs)
 
     @staticmethod
     def _build_stats(

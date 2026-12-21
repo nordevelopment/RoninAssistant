@@ -73,7 +73,8 @@ def _extract_facts_sync(
     ]
     existing_block = "\n".join(existing_lines) if existing_lines else "(none)"
 
-    response = bridge.agent.client.chat.completions.create(
+    client = bridge.agent.require_client() if hasattr(bridge.agent, "require_client") else bridge.agent.client
+    response = client.chat.completions.create(
         model=bridge.agent.model,
         messages=[
             {

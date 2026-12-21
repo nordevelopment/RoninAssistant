@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import logging
+from logging.handlers import RotatingFileHandler
+import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -21,6 +24,7 @@ import uvicorn
 import webview
 
 import config
+from paths import ensure_user_data_layout
 import server
 
 if TYPE_CHECKING:
@@ -33,7 +37,7 @@ DEFAULT_WINDOW_HEIGHT = 760
 MIN_WINDOW_WIDTH = 680
 MIN_WINDOW_HEIGHT = 520
 APP_BACKGROUND_COLOR = "#0b0e14"
-WINDOW_STATE_PATH = ROOT_DIR / "data" / "window_state.json"
+WINDOW_STATE_PATH = config.WINDOW_STATE_PATH
 # Exceeds uvicorn graceful shutdown (2s) + bridge.stop() task/broadcaster budget (4s) so SQLite closes cleanly.
 EMBEDDED_SERVER_STOP_TIMEOUT = 8.0
 
@@ -190,6 +194,11 @@ def ensure_server_started(
         log.info("Reusing running server on http://%s:%d", host, port)
         return None, None
 
+    uv_kwargs: dict[str, object] = {}
+    if sys.stderr is None or sys.stdout is None:
+        # pythonw.exe has no console streams; uvicorn's default colorized formatter calls isatty() on stderr.
+        uv_kwargs["log_config"] = None
+
     uv_config = uvicorn.Config(
         server.app,
         host=host,
@@ -200,6 +209,7 @@ def ensure_server_started(
         ws=server.WS_PROTOCOL,
         ws_max_size=server.WS_MAX_MESSAGE_SIZE,
         timeout_graceful_shutdown=server.GRACEFUL_SHUTDOWN_TIMEOUT,
+        **uv_kwargs,
     )
     uv_server = uvicorn.Server(uv_config)
     thread = threading.Thread(target=uv_server.run, name="UvicornBridge", daemon=True)
@@ -471,8 +481,71 @@ class DesktopWidgetApp:
             stop_embedded_server(self._uv_server, self._server_thread)
 
 
+def _configure_desktop_logging() -> Path | None:
+    """Route desktop logs to a rotating file so pythonw.exe never loses startup diagnostics."""
+    try:
+        ensure_user_data_layout(config.APP_PATHS)
+        log_path = config.LOGS_DIR / "desktop.log"
+        handler = RotatingFileHandler(
+            log_path,
+            maxBytes=2 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8",
+        )
+        handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+        root_logger = logging.getLogger()
+        root_logger.setLevel(logging.DEBUG if config.DEBUG else logging.INFO)
+        root_logger.addHandler(handler)
+        return log_path
+    except OSError:
+        return None
+
+
+def _show_windows_message(title: str, text: str, *, flags: int = 0x10) -> int:
+    """Display a native Win32 MessageBox without requiring a console window."""
+    if sys.platform != "win32":
+        return 0
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    return int(user32.MessageBoxW(None, text, title, flags))
+
+
+def _ensure_env_template() -> Path:
+    """Create a starter .env in install_root from .env.example if missing."""
+    env_file = config.ENV_FILE
+    if env_file.is_file():
+        return env_file
+    example = config.BASE_DIR / ".env.example"
+    if example.is_file():
+        try:
+            env_file.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+        except OSError:
+            pass
+    return env_file
+
+
 def main() -> None:
-    DesktopWidgetApp().run()
+    log_path = _configure_desktop_logging()
+    env_file = _ensure_env_template()
+    missing = config.get_missing_config()
+    if missing:
+        log.info(
+            "Starting desktop UI with incomplete LLM config (%s); user can configure in Settings (env=%s)",
+            ", ".join(missing),
+            env_file,
+        )
+
+    try:
+        DesktopWidgetApp().run()
+    except Exception as exc:
+        log.exception("Fatal error during RoninAssistant desktop startup")
+        if sys.platform == "win32":
+            detail = f"Не удалось запустить RoninAssistant:\n{exc}"
+            if log_path is not None:
+                detail += f"\n\nПодробности в логе:\n{log_path}"
+            _show_windows_message("RoninAssistant - Ошибка запуска", detail, flags=0x10)
+        raise
 
 
 if __name__ == "__main__":

@@ -142,6 +142,15 @@ async def handle_chat(bridge: AgentBridge, ws: WebSocket, data: dict[str, Any]) 
         await bridge.send_error(ws, "Agent is already busy")
         return
 
+    if hasattr(bridge.agent, "is_configured") and not bridge.agent.is_configured():
+        missing = ", ".join(bridge.agent.get_missing_config())
+        await bridge.send_error(
+            ws,
+            f"LLM API is not configured (missing: {missing}). Open Settings to add your API key.",
+            stage="config",
+        )
+        return
+
     normalized_images: list[str] = []
     if raw_images is not None:
         try:

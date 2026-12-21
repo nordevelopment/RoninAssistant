@@ -6,8 +6,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import config
 from bridge.handlers import COMMAND_HANDLERS
-from bridge.presenters import build_display_history, mask_api_url
+from bridge.presenters import build_display_history, mask_api_key, mask_api_url
 from core.agent import DANGEROUS_TOOLS
 from core.profiles import AgentProfileStore, is_valid_agent_name
 from tools import TOOLS, get_tools_info
@@ -61,6 +62,34 @@ class BridgeModulesTests(unittest.TestCase):
             "https://api.example.com/v1/chat",
         )
         self.assertEqual(mask_api_url(None), "")
+        self.assertEqual(mask_api_key(None), "")
+        self.assertEqual(mask_api_key("your-api-key-here"), "")
+        self.assertEqual(mask_api_key("sk-or-v1-1234567890abcd"), "sk-o••••abcd")
+        self.assertNotIn("1234567890", mask_api_key("sk-or-v1-1234567890abcd"))
+
+    def test_update_env_file_preserves_comments_and_updates_atomically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text(
+                "# Comment line\nAI_API_KEY=\nAI_API_URL=https://old.example/v1\nDEBUG=False\n",
+                encoding="utf-8",
+            )
+            config.update_env_file(
+                env_path,
+                {
+                    "AI_API_KEY": "sk-live-secret-9999",
+                    "AI_MODEL": "openai/gpt-5",
+                },
+            )
+            text = env_path.read_text(encoding="utf-8")
+            self.assertIn("# Comment line\n", text)
+            self.assertIn("AI_API_KEY=sk-live-secret-9999\n", text)
+            self.assertIn("AI_API_URL=https://old.example/v1\n", text)
+            self.assertIn("DEBUG=False\n", text)
+            self.assertIn("AI_MODEL=openai/gpt-5\n", text)
+
+            with self.assertRaises(ValueError):
+                config.update_env_file(env_path, {"AI_API_KEY": "bad\nINJECTED=1"})
 
         raw_messages = [
             {"role": "user", "content": "Read note.txt"},

@@ -10,6 +10,8 @@ export function createAppState() {
     agents: [],
     tools: [],
     activeAgent: "main",
+    apiConfigured: true,
+    didAutoOpenSettings: false,
     settings: null,
     pendingFeedback: null,
     unreadTaskAlerts: 0,

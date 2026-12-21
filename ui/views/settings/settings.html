@@ -1,5 +1,9 @@
 <div class="panel-container">
   <section class="panel-card" aria-label="Model parameters">
+    <div id="settings-setup-banner" class="settings-setup-banner" role="alert" hidden>
+      <strong>Setup required:</strong>
+      <span id="settings-setup-message">Enter your API key, API endpoint, and model to start using RoninAgent.</span>
+    </div>
     <h2 class="section-title">Generation Settings</h2>
     <form id="settings-form" class="panel-form">
       <div class="settings-grid">
@@ -35,31 +39,43 @@
         </label>
       </div>
 
+      <h2 class="section-title settings-subsection-title">Environment</h2>
+      <dl class="env-list">
+        <div class="env-row">
+          <dt>Workspace folder</dt>
+          <dd id="env-workspace" class="mono-value">—</dd>
+        </div>
+        <div class="env-row">
+          <dt><label for="env-api-url">API endpoint</label></dt>
+          <dd class="env-value-input">
+            <input id="env-api-url" class="text-input mono-value" type="url" placeholder="https://your-api-endpoint/v1"
+              required />
+          </dd>
+        </div>
+        <div class="env-row">
+          <dt class="env-term-stack">
+            <label for="env-api-key">API key (AI_API_KEY)</label>
+            <span id="env-api-key-status" class="env-key-status">Not set</span>
+          </dt>
+          <dd class="env-value-input">
+            <div class="secret-input-wrap">
+              <input id="env-api-key" class="text-input mono-value" type="password"
+                autocomplete="new-password" spellcheck="false"
+                placeholder="Enter your API key" />
+              <button id="toggle-api-key-btn" class="btn btn-ghost btn-sm" type="button"
+                aria-label="Show API key" aria-pressed="false">Show</button>
+            </div>
+          </dd>
+        </div>
+      </dl>
+
       <div class="panel-form-actions">
         <span id="settings-feedback" class="form-feedback" hidden></span>
         <button id="save-settings-btn" class="btn btn-primary" type="submit">Save settings</button>
       </div>
+
     </form>
   </section>
-
-  <section class="panel-card" aria-label="Runtime environment">
-    <h2 class="section-title">Environment</h2>
-    <dl class="env-list">
-      <div class="env-row">
-        <dt>Active agent</dt>
-        <dd id="env-agent-name">—</dd>
-      </div>
-      <div class="env-row">
-        <dt>Workspace folder</dt>
-        <dd id="env-workspace" class="mono-value">—</dd>
-      </div>
-      <div class="env-row">
-        <dt>API Endpoint</dt>
-        <dd id="env-api-url" class="mono-value">—</dd>
-      </div>
-    </dl>
-  </section>
-
 
   <section class="panel-card" aria-label="Agent tools">
     <div class="panel-card-header">

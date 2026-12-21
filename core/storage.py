@@ -13,7 +13,7 @@ import config
 from core.db import SQLiteDatabase
 from core.images import extract_user_message_parts
 
-DEFAULT_DB_PATH = config.BASE_DIR / "data" / "chats.db"
+DEFAULT_DB_PATH = config.CHATS_DB_PATH
 DEFAULT_CHAT_TITLE = "New Chat"
 
 
