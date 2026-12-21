@@ -25,22 +25,36 @@ class BridgeModulesTests(unittest.TestCase):
 
             initial = store.list_profiles(active_name="main")
             self.assertEqual([item["name"] for item in initial], ["main"])
+            self.assertEqual(initial[0]["display_name"], "main")
             self.assertTrue(initial[0]["is_default"])
             self.assertTrue(initial[0]["is_active"])
 
-            store.save_profile("reviewer", "Be strict and concise.")
+            store.save_profile("reviewer", "Be strict and concise.", display_name="Code Reviewer")
             self.assertTrue(store.exists("reviewer"))
             self.assertEqual(store.read_prompt("reviewer"), "Be strict and concise.")
 
             listed = store.list_profiles(active_name="reviewer")
             self.assertEqual([item["name"] for item in listed], ["main", "reviewer"])
+            self.assertEqual(listed[1]["display_name"], "Code Reviewer")
             self.assertTrue(listed[1]["is_active"])
+
+            # Updating prompt without display_name preserves existing display_name
+            store.save_profile("reviewer", "Be very strict.")
+            listed_again = store.list_profiles(active_name="reviewer")
+            self.assertEqual(listed_again[1]["display_name"], "Code Reviewer")
+
+            # Validation rejects multiline or overly long display names
+            with self.assertRaises(ValueError):
+                store.save_profile("reviewer", "Prompt", display_name="Line1\nLine2")
+            with self.assertRaises(ValueError):
+                store.save_profile("reviewer", "Prompt", display_name="A" * 61)
 
             with self.assertRaises(ValueError):
                 store.delete_profile("main")
 
             store.delete_profile("reviewer")
             self.assertFalse(store.exists("reviewer"))
+            self.assertFalse((Path(tmp) / "reviewer").exists())
             with self.assertRaises(FileNotFoundError):
                 store.delete_profile("reviewer")
 

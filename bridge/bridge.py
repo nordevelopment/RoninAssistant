@@ -343,12 +343,14 @@ class AgentBridge:
             if hasattr(self.agent, "get_missing_config")
             else config.get_missing_config()
         )
+        active_agent_name = getattr(self.agent, "agent_name", "main")
         return {
             "status": status,
             "busy": busy,
             "round": current_round,
             "active_session_id": session_id,
-            "agent_name": getattr(self.agent, "agent_name", "main"),
+            "agent_name": active_agent_name,
+            "agent_display_name": self.profile_store.get_display_name(active_agent_name),
             "model": self.agent.model,
             "reasoning_level": self.agent.reasoning_level,
             "history_length": len(self.agent.messages),

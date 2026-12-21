@@ -32,7 +32,15 @@ async function bootstrap() {
   let wsClient = null;
   const sendCommand = (payload) => (wsClient ? wsClient.sendCommand(payload) : false);
 
-  const topbar = createTopbar({ state, sendCommand });
+  const topbar = createTopbar({
+    state,
+    sendCommand,
+    onOpenAgents: () => {
+      if (sidebar) {
+        switchTab("agents");
+      }
+    },
+  });
   const themeToggle = createThemeToggle();
 
   try {
@@ -224,6 +232,13 @@ async function bootstrap() {
       if (event.active_agent) {
         state.activeAgent = event.active_agent;
       }
+      const activeProfile = state.agents.find(
+        (a) => a.is_active || a.name === state.activeAgent
+      );
+      topbar.setAgent(
+        (activeProfile && (activeProfile.display_name || activeProfile.name)) ||
+          state.activeAgent
+      );
       agentsView.render();
       if (state.pendingFeedback === "agent") {
         state.pendingFeedback = null;
@@ -328,6 +343,7 @@ async function bootstrap() {
       if (event.agent_name) {
         state.activeAgent = event.agent_name;
         settingsView.setActiveAgentName(event.agent_name);
+        topbar.setAgent(event.agent_display_name || event.agent_name);
       }
       if (event.model) {
         topbar.setModel(event.model);

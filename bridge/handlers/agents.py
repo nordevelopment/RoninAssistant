@@ -40,6 +40,11 @@ async def handle_save_agent(bridge: AgentBridge, ws: WebSocket, data: dict[str, 
     name = str(data.get("name") or "").strip()
     prompt = str(data.get("prompt") or "").strip()
     activate = bool(data.get("activate", False))
+    has_display_name = "display_name" in data
+    raw_display_name = data.get("display_name")
+    if has_display_name and raw_display_name is not None and not isinstance(raw_display_name, str):
+        await bridge.send_error(ws, "Agent name must be a string", stage="protocol")
+        return
     if not is_valid_agent_name(name):
         await bridge.send_error(
             ws,
@@ -54,7 +59,14 @@ async def handle_save_agent(bridge: AgentBridge, ws: WebSocket, data: dict[str, 
         await bridge.send_error(ws, "Cannot switch agent while agent is running")
         return
     try:
-        bridge.profile_store.save_profile(name=name, prompt=prompt)
+        if has_display_name:
+            bridge.profile_store.save_profile(
+                name=name,
+                prompt=prompt,
+                display_name=raw_display_name,
+            )
+        else:
+            bridge.profile_store.save_profile(name=name, prompt=prompt)
     except ValueError as exc:
         await bridge.send_error(ws, str(exc), stage="protocol")
         return

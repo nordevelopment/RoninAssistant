@@ -413,14 +413,29 @@ class ServerTests(unittest.TestCase):
                 ws.send_json({
                     "type": "save_agent",
                     "name": "reviewer",
+                    "display_name": "Code Reviewer",
                     "prompt": "You are a strict code reviewer.",
                     "activate": True,
                 })
                 upd_agents = ws.receive_json()
                 upd_state = ws.receive_json()
                 self.assertEqual(upd_agents["active_agent"], "reviewer")
+                reviewer_entry = next(a for a in upd_agents["agents"] if a["name"] == "reviewer")
+                self.assertEqual(reviewer_entry["display_name"], "Code Reviewer")
                 self.assertTrue((agents_dir / "reviewer" / "AGENT.md").is_file())
+                self.assertTrue((agents_dir / "reviewer" / "profile.json").is_file())
                 self.assertEqual(upd_state["agent_name"], "reviewer")
+                self.assertEqual(upd_state["agent_display_name"], "Code Reviewer")
+
+                ws.send_json({
+                    "type": "save_agent",
+                    "name": "reviewer",
+                    "display_name": "Invalid\nName",
+                    "prompt": "Still strict.",
+                })
+                bad_display_err = ws.receive_json()
+                self.assertEqual(bad_display_err["type"], "error")
+                self.assertEqual(bad_display_err["stage"], "protocol")
 
                 ws.send_json({"type": "delete_agent", "name": "main"})
                 main_del_err = ws.receive_json()

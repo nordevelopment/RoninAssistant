@@ -146,6 +146,18 @@
         </div>
 
         <div class="topbar-controls">
+          <button id="active-agent-pill" class="agent-pill" type="button"
+            title="Active agent (click to change)" aria-label="Active agent">
+            <svg class="agent-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="8" width="16" height="12" rx="3" />
+              <path d="M12 4v4" />
+              <circle cx="9" cy="14" r="1" />
+              <circle cx="15" cy="14" r="1" />
+            </svg>
+            <span id="active-agent-name" class="agent-pill-name">main</span>
+          </button>
+
           <span id="status-pill" class="status-pill status-connecting" role="status" aria-live="polite">
             <span class="status-dot" aria-hidden="true"></span>
             <span id="status-text">Connecting...</span>

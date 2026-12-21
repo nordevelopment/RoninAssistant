@@ -10,9 +10,11 @@ const TAB_TITLES = {
   settings: "Settings",
 };
 
-export function createTopbar({ state, sendCommand }) {
+export function createTopbar({ state, sendCommand, onOpenAgents }) {
   const sectionTitle = requireEl(document, "#topbar-section-title");
   const modelBadge = requireEl(document, "#model-badge");
+  const activeAgentPill = requireEl(document, "#active-agent-pill");
+  const activeAgentName = requireEl(document, "#active-agent-name");
   const statusPill = requireEl(document, "#status-pill");
   const statusText = requireEl(document, "#status-text");
   const reasoningSelect = requireEl(document, "#reasoning-select");
@@ -22,6 +24,14 @@ export function createTopbar({ state, sendCommand }) {
 
   function setSectionTitle(tab) {
     sectionTitle.textContent = TAB_TITLES[tab] || "Chat";
+    activeAgentPill.hidden = tab !== "chat";
+  }
+
+  function setAgent(label) {
+    const clean = String(label || "main").trim() || "main";
+    activeAgentName.textContent = clean;
+    activeAgentPill.title = `Active agent: ${clean} (click to change)`;
+    activeAgentPill.setAttribute("aria-label", `Active agent: ${clean}`);
   }
 
   function setModel(modelName) {
@@ -52,6 +62,12 @@ export function createTopbar({ state, sendCommand }) {
     reasoningSelect.disabled = locked;
   }
 
+  activeAgentPill.addEventListener("click", () => {
+    if (typeof onOpenAgents === "function") {
+      onOpenAgents();
+    }
+  });
+
   reasoningSelect.addEventListener("change", () => {
     sendCommand({ type: "set_reasoning", level: reasoningSelect.value });
   });
@@ -60,6 +76,7 @@ export function createTopbar({ state, sendCommand }) {
 
   return {
     setSectionTitle,
+    setAgent,
     setModel,
     setReasoning,
     setStatus,

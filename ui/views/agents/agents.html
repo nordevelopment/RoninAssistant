@@ -23,14 +23,22 @@
     <div id="agent-modal-error" class="agent-modal-error" role="alert" hidden></div>
 
     <form id="agent-form" class="panel-form" novalidate>
-      <label class="field-group">
-        <span class="field-label">Agent ID (Latin, digits, - and _)</span>
-        <input id="agent-name-input" class="text-input" type="text" maxlength="40"
-          placeholder="e.g., reviewer or researcher" autocomplete="off" required />
-        <span id="agent-name-hint" class="agent-field-hint" hidden>
-          Agent ID is fixed after editing.
-        </span>
-      </label>
+      <div class="agent-form-row">
+        <label class="field-group">
+          <span class="field-label">Agent name</span>
+          <input id="agent-display-name-input" class="text-input" type="text" maxlength="60"
+            placeholder="e.g., Code Reviewer" autocomplete="off" required />
+        </label>
+
+        <label class="field-group">
+          <span class="field-label">Agent ID (Latin, digits, - and _)</span>
+          <input id="agent-name-input" class="text-input" type="text" maxlength="40"
+            placeholder="e.g., reviewer or researcher" autocomplete="off" required />
+          <span id="agent-name-hint" class="agent-field-hint" hidden>
+            Agent ID cannot be changed after creation.
+          </span>
+        </label>
+      </div>
 
       <label class="field-group">
         <span class="field-label">System prompt (AGENT.md)</span>
